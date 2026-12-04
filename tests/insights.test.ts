@@ -91,7 +91,7 @@ describe('살펴보기와 고정지출 예정분 (D-030 보충)', () => {
   })
 })
 
-describe('이렇게 해 보면 (개선점)', () => {
+describe('절약 제안 (개선점)', () => {
   it('기타·분류 없음이 40% 이상이면 분류를 나누라고 한다', () => {
     const cur = [tx({ category_id: 'etc', amount: 60 }), tx({ category_id: null, amount: 10 }), tx({ category_id: 'food', amount: 30 })]
     const tips = monthTips({ ...base, cur, prev: [] })

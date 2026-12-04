@@ -295,7 +295,7 @@ export function EntrySheet({ open, editing, defaultDate, today, lookup, categori
       {!editing && onSmart && (
         <section className="record-import" aria-labelledby="record-import-title">
           <div className="record-import-head">
-            <h3 id="record-import-title">가져와서 기록</h3>
+            <h3 id="record-import-title">가져오기</h3>
             <p>사진·캡처는 한 번에 20장까지</p>
           </div>
           <div className="record-methods">

@@ -126,7 +126,8 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
       {err && <p className="banner" role="alert">{err}</p>}
 
       <div className="card">
-        <h2 className="section-title">{m}월 {isCurrent ? `(1~${upto}일, 비교도 같은 기간)` : ''}</h2>
+        <h2 className="section-title">{m}월 수입·지출</h2>
+        {isCurrent && <p className="tx-meta" style={{ marginTop: -6, marginBottom: 6 }}>1~{upto}일 기준이에요. 전월·전년도 같은 기간과 비교해요.</p>}
         {rows.map((r) => (
           <div className="stat-row" key={r.type}>
             <span className="k">{r.type === 'expense' ? '지출' : '수입'}</span>
@@ -160,7 +161,7 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
 
       {!future && tips.length > 0 && (
         <div className="card">
-          <h2 className="section-title">이렇게 해 보면</h2>
+          <h2 className="section-title">절약 제안</h2>
           <ul className="tips">
             {tips.map((t) => (
               <li key={t.key} className="tip">
@@ -175,7 +176,7 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
 
       {sumType(cur, 'expense') > 0 && (
         <div className="card">
-          <h2 className="section-title">주별로 보면</h2>
+          <h2 className="section-title">주별 지출</h2>
           {weeks.map((w, i) => (
             <div key={w.label} className={`week-row${w.future ? ' future' : ''}`}>
               <span className="k num">{w.label}</span>
@@ -235,7 +236,7 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
       </div>
 
       <div className="card">
-        <h2 className="section-title">누구를 위한 지출</h2>
+        <h2 className="section-title">대상별 지출</h2>
         <div className="summary four">
           {SCOPES.map((s) => (
             <div key={s}>

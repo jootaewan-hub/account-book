@@ -1,4 +1,4 @@
-// 통계 화면의 '이번 달 살펴보기'(사실)와 '이렇게 해 보면'(개선점) 문장, 주별 지출, 월말 예상, 분류 추이.
+// 통계 화면의 '이번 달 살펴보기'(사실)와 '절약 제안'(옛 '이렇게 해 보면', 개선점) 문장, 주별 지출, 월말 예상, 분류 추이.
 // 모두 이미 불러온 내역으로만 계산한다. 문장은 한국어 문장형으로, 숫자는 won()으로 적는다.
 import { addMonths, dayOf, daysInMonth } from './dates'
 import { won } from './format'
@@ -152,7 +152,7 @@ export function monthFacts({ cur, prev, ym, today, categories }: InsightInput): 
 const NOT_DISCRETIONARY = ['관리비', '공과금', '보험', '통신', '월세', '대출', '이자', '의료', '병원', '교육', '자녀', '구독', '세금', '저축', '투자', '교통']
 const isDiscretionary = (name: string) => !NOT_DISCRETIONARY.some((w) => name.includes(w))
 
-/** 이렇게 해 보면: 규칙으로 찾는 개선점. 아낄 수 있는 금액이 큰 것부터, 금액이 없는 제안은 뒤에 */
+/** 절약 제안: 규칙으로 찾는 개선점. 아낄 수 있는 금액이 큰 것부터, 금액이 없는 제안은 뒤에 */
 export function monthTips({ cur, prev, ym, today, categories }: InsightInput): Tip[] {
   const total = sumType(cur, 'expense')
   if (total <= 0) return []

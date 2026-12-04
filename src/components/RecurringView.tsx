@@ -166,7 +166,7 @@ export function RecurringView({ householdId, ym, today, monthTxs, monthLoading, 
 
       {candidates.length > 0 && (
         <div className="card">
-          <h2 className="section-title">구독 같아요</h2>
+          <h2 className="section-title">구독 후보</h2>
           <p className="tx-meta" style={{ marginTop: -6, marginBottom: 6 }}>최근 6개월에 같은 금액이 여러 달 나왔어요.</p>
           {candidates.slice(0, 5).map((c) => (
             <div className="set-row" key={`${c.title}|${c.amount}`}>

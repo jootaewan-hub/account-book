@@ -47,7 +47,7 @@ it('지출 비율: 항목을 누르면 안에 든 분류와 큰 지출이 펼쳐
   fireEvent.click(row)
   expect(row.getAttribute('aria-expanded')).toBe('true')
   const panel = document.getElementById('share-detail')!
-  // 안에 든 분류: 대출이자 400,000원이 세금·수수료 200,000원보다 먼저
+  // 포함된 분류: 대출이자 400,000원이 세금·수수료 200,000원보다 먼저
   const cats = within(panel).getAllByRole('button').filter((b) => b.className === 'share-cat')
   expect(cats.map((b) => b.textContent)).toEqual(['대출이자 1건400,000원', '세금·수수료 1건200,000원'])
   fireEvent.click(cats[1])

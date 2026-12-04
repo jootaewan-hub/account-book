@@ -799,7 +799,7 @@ button.cat-row { padding: 8px 0; }
 .trend-bar.on i { opacity: 1; }
 .trend-bar.on span:last-child { color: var(--ink); font-weight: 700; }
 
-/* 통계: 살펴보기(사실), 이렇게 해 보면(개선점), 주별 */
+/* 통계: 살펴보기(사실), 절약 제안(개선점), 주별 지출 */
 .facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 .facts li { position: relative; padding-left: 14px; }
 .facts li::before { content: ""; position: absolute; left: 0; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--sage); }

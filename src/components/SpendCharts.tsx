@@ -112,7 +112,7 @@ export function SpendShareCard({ cur, categories, m, today, upto, period, onPeri
               <b><i className={`sw g-${panelRow.key}`} aria-hidden="true" />{panelRow.name}</b>
               <span className="num">{won(panelRow.amount)}원, {detail.txs.length}건</span>
             </div>
-            <p className="share-sub">안에 든 분류</p>
+            <p className="share-sub">포함된 분류</p>
             <div className="share-cats">
               {detail.cats.map((c, i) => (
                 <button key={c.id ?? 'none'} className="share-cat" style={nth(i)} onClick={() => onCategory(c.id, c.name)}>
