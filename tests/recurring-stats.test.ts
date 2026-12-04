@@ -55,7 +55,7 @@ describe('반복 내역 날짜', () => {
     expect(out.map((c) => [c.title.trim(), c.amount, c.day, c.months])).toEqual([['넷플릭스', 13500, 5, ['2026-08', '2026-09']]])
   })
 
-  it('구독 후보: 주유(차량·주유 분류·주유소 이름)와 한 달에 여러 번·여러 금액인 가게는 빼고, 두 사람의 같은 구독은 남긴다', () => {
+  it('구독 후보: 주유(주유소 이름·차량·주유 분류)와 한 달에 여러 번·여러 금액인 가게는 빼고, 주차 정기권과 두 사람의 같은 구독은 남긴다', () => {
     const fuelCat = { id: 'c-fuel', name: '차량·주유' }
     const station = '서일석유(주) 분당대일주유소'
     const txs = [
@@ -79,9 +79,15 @@ describe('반복 내역 날짜', () => {
       tx({ title: '유튜브 프리미엄', amount: 14900, occurred_on: '2026-11-10' }),
       tx({ title: '넷플릭스', amount: 13500, occurred_on: '2026-10-05' }),
       tx({ title: '넷플릭스', amount: 13500, occurred_on: '2026-11-05' }),
+      // 같은 '차량·주유' 분류여도 주차 정기권은 매달 같은 금액이라 남긴다
+      tx({ title: '아파트 주차 정기권', amount: 30000, occurred_on: '2026-10-01', category_id: 'c-fuel' }),
+      tx({ title: '아파트 주차 정기권', amount: 30000, occurred_on: '2026-11-01', category_id: 'c-fuel' }),
+      // 분류가 '차량·주유'이면 이름에 주유 말이 없어도 뺀다
+      tx({ title: '○○상사', amount: 70000, occurred_on: '2026-10-20', category_id: 'c-fuel' }),
+      tx({ title: '○○상사', amount: 70000, occurred_on: '2026-11-20', category_id: 'c-fuel' }),
     ]
     const out = subscriptionCandidates(txs, [], [fuelCat])
-    expect(out.map((c) => [c.title, c.amount])).toEqual([['유튜브 프리미엄', 14900], ['넷플릭스', 13500]])
+    expect(out.map((c) => [c.title, c.amount])).toEqual([['아파트 주차 정기권', 30000], ['유튜브 프리미엄', 14900], ['넷플릭스', 13500]])
     // 분류 목록을 안 줘도 주유소 이름으로 뺀다
     expect(subscriptionCandidates(txs, []).some((c) => c.title === station)).toBe(false)
   })
