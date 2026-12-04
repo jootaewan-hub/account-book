@@ -1,7 +1,8 @@
 // 고정지출·구독·관리비 계산. DB의 generate_recurring과 같은 규칙(31일 → 그 달 마지막 날, 매년은 시작 달 기준)을 쓴다.
 import { addMonths, daysInMonth, monthRange, ymd, parseYM } from './dates'
 import { netAmount } from './refunds'
-import type { MonthTotal, Recurring, RecurringKind, Transaction } from './types'
+import { suggestCategoryNames } from './categorize'
+import type { Category, MonthTotal, Recurring, RecurringKind, Transaction } from './types'
 
 export const KIND_LABEL: Record<RecurringKind, string> = { fixed: '고정지출', subscription: '구독', utility: '관리비·공과금', installment: '할부' }
 
@@ -137,17 +138,25 @@ export interface SubscriptionCandidate {
   payment_method_id: string | null
 }
 
+/** 구독 찾기에서 빼는 분류: 금액이 딱 떨어져(주유 5만·10만원) 같은 금액이 여러 달 나와도 구독이 아니다 */
+const NOT_SUBSCRIPTION_CATEGORY = '차량·주유'
+
 /**
  * 구독처럼 보이는 지출: 같은 이름·같은 금액이 서로 다른 2개월 이상 나온 것.
  * 이미 반복 항목으로 등록됐거나 반복 항목에서 만들어진 내역은 뺀다.
+ * 주유(분류가 '차량·주유'이거나 이름이 주유소 같은 것)와, 한 달에 여러 번·여러 금액으로 나오는 가게(자주 가는 곳)도 뺀다.
  */
-export function subscriptionCandidates(txs: Transaction[], list: Recurring[]): SubscriptionCandidate[] {
+export function subscriptionCandidates(txs: Transaction[], list: Recurring[], categories: Pick<Category, 'id' | 'name'>[] = []): SubscriptionCandidate[] {
   const known = new Set(list.map((r) => normTitle(r.title)))
+  const skipCats = new Set(categories.filter((c) => c.name === NOT_SUBSCRIPTION_CATEGORY).map((c) => c.id))
+  const isFuel = (t: Transaction) =>
+    (t.category_id !== null && skipCats.has(t.category_id)) || suggestCategoryNames(t.title).includes(NOT_SUBSCRIPTION_CATEGORY)
+  const pool = txs.filter((t) => t.type === 'expense' && !t.recurring_id && t.title.trim() && !known.has(normTitle(t.title)) && !isFuel(t))
+  const frequent = frequentTitles(pool)
   const groups = new Map<string, Transaction[]>()
-  for (const t of txs) {
-    if (t.type !== 'expense' || t.recurring_id || !t.title.trim()) continue
+  for (const t of pool) {
+    if (frequent.has(normTitle(t.title))) continue
     const key = `${normTitle(t.title)}|${t.amount}`
-    if (known.has(normTitle(t.title))) continue
     groups.set(key, [...(groups.get(key) ?? []), t])
   }
   const out: SubscriptionCandidate[] = []
@@ -161,6 +170,25 @@ export function subscriptionCandidates(txs: Transaction[], list: Recurring[]): S
     })
   }
   return out.sort((a, b) => b.amount - a.amount)
+}
+
+/**
+ * 자주 가는 곳: 같은 이름이 한 달에 두 번 이상 나오고 금액도 여러 가지인 것(주유소·카페).
+ * 같은 금액만 한 달에 두 번이면(두 사람이 각자 같은 서비스 구독) 남긴다.
+ */
+function frequentTitles(txs: Transaction[]): Set<string> {
+  const byTitle = new Map<string, { perMonth: Map<string, number>; amounts: Set<number> }>()
+  for (const t of txs) {
+    const k = normTitle(t.title)
+    const g = byTitle.get(k) ?? { perMonth: new Map<string, number>(), amounts: new Set<number>() }
+    const ym = t.occurred_on.slice(0, 7)
+    g.perMonth.set(ym, (g.perMonth.get(ym) ?? 0) + 1)
+    g.amounts.add(t.amount)
+    byTitle.set(k, g)
+  }
+  const out = new Set<string>()
+  for (const [k, g] of byTitle) if (g.amounts.size > 1 && [...g.perMonth.values()].some((n) => n > 1)) out.add(k)
+  return out
 }
 
 /**

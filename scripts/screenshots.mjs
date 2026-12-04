@@ -166,6 +166,8 @@ const shellShots = [
   ...each((w, c) => ({ name: `shell-grocery-history-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', purchaseHistory: true })),
   // 셸 안 품목 상세: 가짜 데이터에 고른 상품·가격 줄이 있어 내용까지 보인다(P8). 다른 탭 내용은 grocery-item-detail-*(장보기 데모)에서 본다
   ...each((w, c) => ({ name: `shell-grocery-detail-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', detail: '비비고 왕교자' })),
+  ...each((w, c) => ({ name: `shell-grocery-blocked-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', danawaBlocked: true, center: '[data-row-id="g3"]' })),
+  ...each((w, c) => ({ name: `shell-grocery-detail-blocked-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', detail: '비비고 왕교자', danawaBlocked: true })),
   ...each((w, c) => ({ name: `shell-entry-sheet-${w}-${c}`, path: '/', w, c, shell: true, tab: '내역', record: true })),
   ...each((w, c) => ({ name: `shell-list-record-${w}-${c}`, path: '/', w, c, shell: true, tab: '내역', record: 'list' })),
   // 고정 탭: 기간을 정한 항목 고치기 시트(기간 6개월)와 고정지출 추가 시트(기간 '계속')
@@ -352,6 +354,9 @@ async function fakeSupabase(context, s = {}) {
     // noUtility: 고정 탭에 관리비·공과금 항목이 없는 가구(고지서가 '관리비' 항목을 만드는 안내를 본다)
     if (s.noUtility && key === 'public.recurring') rows = rows.filter((r) => r.kind !== 'utility')
     if (s.noNotes && key === 'public.notes') rows = []
+    // 다나와가 접속을 거부한 날(2026-11-29~): 상세의 마지막 확인이 http_403, 목록의 후보 찾기도 http_403
+    if (s.danawaBlocked && key === 'grocery.price_checks') rows = [{ id: 'c2', checked_at: new Date(Date.now() - 10 * 60_000).toISOString(), ok: false, error: 'http_403' }, ...rows]
+    if (s.danawaBlocked && key === 'grocery.item_searches') rows = rows.map((r) => (r.item_id === 'g3' ? { ...r, status: 'error', candidate_count: 0, error: 'http_403' } : r))
     // 레시피 장면: 장보기에서 최근 산 것(가진 재료 화면의 "산 것 N개를 넣을까요?")과 모자란 재료의 "이미 있음" 줄
     if (s.recipes && key === 'grocery.items') rows = [...rows, ...RECIPE_BOUGHT]
     if (s.eventCapture && key === 'public.events') rows = EVENT_EXISTING

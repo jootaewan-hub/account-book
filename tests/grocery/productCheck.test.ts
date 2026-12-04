@@ -20,6 +20,7 @@ function deps(over: Partial<CheckDeps> = {}) {
     allowed: async () => true,
     product: async (id) => ({ id, sourceId: '5643303' }),
     todayOk: async () => false,
+    todayBlocked: async () => false,
     fetchHtml: async () => ({ status: 200, text: HTML }),
     save: async (_id, p) => {
       log.saved.push(p)
@@ -73,6 +74,15 @@ describe('product-check', () => {
     const res = await handle(post({ productId: PRODUCT }), d)
     expect(await res.json()).toEqual({ status: 'cached' })
     expect(log.urls).toHaveLength(0)
+  })
+
+  it('오늘 다나와가 막았으면(http_403) 다시 부르지 않고 blocked, 몰 주소는 읽는다', async () => {
+    const { d, log } = deps({ todayBlocked: async () => true, shopLinks: async () => [KURLY], fetchHtml: async () => ({ status: 200, text: KURLY_HTML }) })
+    const res = await handle(post({ productId: PRODUCT }), d)
+    expect(res.status).toBe(502)
+    expect((await res.json()).status).toBe('blocked')
+    expect(log.urls).toEqual([KURLY.url])
+    expect(log.failed).toEqual([])
   })
 
   it('상품 페이지를 받아 저장하고 done', async () => {

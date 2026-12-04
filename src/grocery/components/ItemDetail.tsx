@@ -374,7 +374,9 @@ export default function ItemDetail({ item, store, onChangeProduct, onClose, mark
                   {checking && <p className="cand-state" role="status">다나와 가격 확인 중</p>}
                   {!checking && lastFailed && (
                     <p className="cand-state" role="status">
-                      다나와 가격을 지금 불러오지 못했어요.
+                      {lastFailed.error === 'http_403'
+                        ? '다나와가 자동 가격 확인을 막고 있어요(접속 거부). 화면 캡처로 가격을 넣을 수 있어요.'
+                        : '다나와 가격을 지금 불러오지 못했어요.'}
                       {lastDanawa ? ` ${checkedText(lastDanawa.checkedAt)}에 확인한 값을 보여 드려요.` : split.same.length + split.other.length > 0 ? ' 캡처로 넣은 값만 있어요.' : ''}
                     </p>
                   )}

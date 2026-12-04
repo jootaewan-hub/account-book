@@ -54,6 +54,37 @@ describe('반복 내역 날짜', () => {
     const out = subscriptionCandidates(txs, [rec({ title: '유튜브 프리미엄 ', kind: 'subscription' }), rec({ title: '유튜브' })])
     expect(out.map((c) => [c.title.trim(), c.amount, c.day, c.months])).toEqual([['넷플릭스', 13500, 5, ['2026-08', '2026-09']]])
   })
+
+  it('구독 후보: 주유(차량·주유 분류·주유소 이름)와 한 달에 여러 번·여러 금액인 가게는 빼고, 두 사람의 같은 구독은 남긴다', () => {
+    const fuelCat = { id: 'c-fuel', name: '차량·주유' }
+    const station = '서일석유(주) 분당대일주유소'
+    const txs = [
+      // 실제 주유 기록 모양(2026-10~12): 12만·10만이 각각 두 달 넘게 나왔다
+      tx({ title: station, amount: 120000, occurred_on: '2026-10-28', category_id: 'c-fuel' }),
+      tx({ title: station, amount: 100000, occurred_on: '2026-11-04', category_id: 'c-fuel' }),
+      tx({ title: station, amount: 30000, occurred_on: '2026-11-09', category_id: 'c-fuel' }),
+      tx({ title: station, amount: 100000, occurred_on: '2026-11-12', category_id: 'c-fuel' }),
+      tx({ title: station, amount: 120000, occurred_on: '2026-11-24', category_id: 'c-fuel' }),
+      tx({ title: station, amount: 100000, occurred_on: '2026-12-01', category_id: 'c-fuel' }),
+      // 분류가 없어도 이름이 주유소면 뺀다(한 달에 한 번, 같은 금액)
+      tx({ title: 'GS칼텍스 정자주유소', amount: 50000, occurred_on: '2026-10-03', category_id: null }),
+      tx({ title: 'GS칼텍스 정자주유소', amount: 50000, occurred_on: '2026-11-03', category_id: null }),
+      // 자주 가는 카페: 한 달에 두 번, 금액이 여러 가지
+      tx({ title: '동네카페', amount: 4500, occurred_on: '2026-10-01' }),
+      tx({ title: '동네카페', amount: 5200, occurred_on: '2026-10-15' }),
+      tx({ title: '동네카페', amount: 4500, occurred_on: '2026-11-02' }),
+      // 두 사람이 각자 같은 구독(같은 달 두 번이어도 금액이 하나)
+      tx({ title: '유튜브 프리미엄', amount: 14900, occurred_on: '2026-10-10' }),
+      tx({ title: '유튜브 프리미엄', amount: 14900, occurred_on: '2026-10-12' }),
+      tx({ title: '유튜브 프리미엄', amount: 14900, occurred_on: '2026-11-10' }),
+      tx({ title: '넷플릭스', amount: 13500, occurred_on: '2026-10-05' }),
+      tx({ title: '넷플릭스', amount: 13500, occurred_on: '2026-11-05' }),
+    ]
+    const out = subscriptionCandidates(txs, [], [fuelCat])
+    expect(out.map((c) => [c.title, c.amount])).toEqual([['유튜브 프리미엄', 14900], ['넷플릭스', 13500]])
+    // 분류 목록을 안 줘도 주유소 이름으로 뺀다
+    expect(subscriptionCandidates(txs, []).some((c) => c.title === station)).toBe(false)
+  })
 })
 
 describe('통계', () => {

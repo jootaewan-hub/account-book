@@ -6,7 +6,8 @@ import type { ItemNutrition } from './foodInfo'
 import type { Item } from './types'
 import { won } from './format'
 
-export type ItemSearch = { status: 'searching' | 'done' | 'none' | 'error'; candidateCount: number; updatedAt: string }
+/** error: 실패 이유(item_searches.error, 예: http_403). 실패가 아니면 null이거나 없다 */
+export type ItemSearch = { status: 'searching' | 'done' | 'none' | 'error'; candidateCount: number; updatedAt: string; error?: string | null }
 
 /** product-search 응답 */
 export type SearchResult = 'remembered' | 'done' | 'none' | 'skipped' | 'busy' | 'fresh' | 'error'
@@ -69,6 +70,8 @@ export function searchLabel(s: ItemSearch | null, fresh = false): string {
   if (s.status === 'searching') return '후보 찾는 중'
   if (s.status === 'done') return `후보 ${s.candidateCount}개 찾음`
   if (s.status === 'none') return '후보를 찾지 못했어요'
+  // 다나와가 접속을 거부하면(403) 다시 해도 같으므로 '다시 시도'를 붙이지 않는다
+  if (s.error === 'http_403') return '다나와가 접속을 막아 후보를 찾지 못했어요'
   return '후보를 찾지 못했어요(다시 시도)'
 }
 

@@ -71,6 +71,8 @@ describe('목록 줄의 후보 상태 문구', () => {
     expect(searchLabel({ status: 'done', candidateCount: 8, updatedAt: 't' })).toBe('후보 8개 찾음')
     expect(searchLabel({ status: 'none', candidateCount: 0, updatedAt: 't' })).toBe('후보를 찾지 못했어요')
     expect(searchLabel({ status: 'error', candidateCount: 0, updatedAt: 't' })).toBe('후보를 찾지 못했어요(다시 시도)')
+    expect(searchLabel({ status: 'error', candidateCount: 0, updatedAt: 't', error: 'http_403' })).toBe('다나와가 접속을 막아 후보를 찾지 못했어요')
+    expect(searchLabel({ status: 'error', candidateCount: 0, updatedAt: 't', error: 'parse_failed' })).toBe('후보를 찾지 못했어요(다시 시도)')
     expect(searchLabel(null)).toBe('상품 고르기 전')
   })
 

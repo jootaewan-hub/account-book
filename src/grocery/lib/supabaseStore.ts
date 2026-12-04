@@ -162,7 +162,7 @@ export function createSupabaseStore(client: SupabaseClient, me: Membership): Lis
     },
     async extras() {
       const [searches, prices, chosen, nutri] = await Promise.all([
-        g().from('item_searches').select('item_id, status, candidate_count, updated_at'),
+        g().from('item_searches').select('item_id, status, candidate_count, updated_at, error'),
         g().rpc('item_prices'),
         // items → products 관계는 product_id FK와 item_candidates(연결 표) 두 갈래라 FK 이름을 지정한다
         g().from('items').select('id, products!items_product_id_fkey(name)').eq('household_id', me.householdId).not('product_id', 'is', null),
@@ -174,7 +174,7 @@ export function createSupabaseStore(client: SupabaseClient, me: Membership): Lis
       if (nutri.error) throw nutri.error
       const s = new Map<string, ItemSearch>()
       for (const r of (searches.data ?? []) as SearchRow[]) {
-        s.set(r.item_id, { status: r.status, candidateCount: r.candidate_count ?? 0, updatedAt: r.updated_at })
+        s.set(r.item_id, { status: r.status, candidateCount: r.candidate_count ?? 0, updatedAt: r.updated_at, error: r.error })
       }
       const p = new Map<string, ItemPrice>()
       for (const r of (prices.data ?? []) as PriceRow[]) {
@@ -563,7 +563,7 @@ export function createSupabaseStore(client: SupabaseClient, me: Membership): Lis
   }
 }
 
-type SearchRow = { item_id: string; status: ItemSearch['status']; candidate_count: number | null; updated_at: string }
+type SearchRow = { item_id: string; status: ItemSearch['status']; candidate_count: number | null; updated_at: string; error: string | null }
 type BarcodeRow = { source: string; source_id: string; product_name: string; maker: string | null; reason: string | null; grade: string | null; pack_unit: string | null; barcode: string; registered_on: string | null }
 type OurRow = {
   kind: OurPurchase['kind']; transaction_id: string; transaction_item_id: string | null; occurred_on: string; platform: string | null; place: string | null

@@ -61,7 +61,7 @@ export function RecurringView({ householdId, ym, today, monthTxs, monthLoading, 
   }
 
   const pending = useMemo(() => (list ? pendingInputs(list, history, today) : []), [list, history, today])
-  const candidates = useMemo(() => (list ? subscriptionCandidates(history, list) : []), [history, list])
+  const candidates = useMemo(() => (list ? subscriptionCandidates(history, list, categories) : []), [history, list, categories])
   const items = useMemo(() => new Map((list ?? []).map((r) => [r.id, monthItem(r, monthTxs, history, ym, today)])), [list, monthTxs, history, ym, today])
 
   const appear = useAppear(!list && !err)

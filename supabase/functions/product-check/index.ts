@@ -27,6 +27,12 @@ Deno.serve(async (req) => {
       if (error) throw error
       return (data ?? []).length > 0
     },
+    todayBlocked: async (id) => {
+      const { data, error } = await g().from('price_checks').select('id').eq('product_id', id).eq('source', 'danawa').eq('ok', false)
+        .eq('error', 'http_403').eq('checked_on', kstToday()).limit(1)
+      if (error) throw error
+      return (data ?? []).length > 0
+    },
     fetchHtml,
     save: async (id, p, at) => {
       // 평점을 못 읽었으면 이전 평점과 그 시각을 그대로 둔다
