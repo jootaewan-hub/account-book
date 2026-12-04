@@ -21,6 +21,10 @@
   /* 누구 표시. 검증 순서(공동→자녀→남편→아내)로만 이웃하게 놓는다 */
   --who-shared: #36733a; --who-child: #ca9d42; --who-husband: #1c588e; --who-wife: #c67261;
   --chart-exp: var(--sage); --chart-inc: var(--who-husband);
+  /* 지출 비율·흐름의 큰 항목 색(D-065). 귀리 면(#f4f1ec) 위에서 색 구별·색약 검사를 통과한 차례(식비→구독·여가), '그 밖'은 흐린 먹.
+     누구 표시(--who-*)와 겹치지 않게 따로 둔다. 3:1이 안 되는 노랑·분홍은 이름·%·금액 목록이 함께 있어 색만으로 읽지 않는다 */
+  --g-food: #c2593b; --g-living: #3f6fa8; --g-transport: #c9971c; --g-housing: #16958a;
+  --g-taxloan: #8a4f9e; --g-care: #d07a96; --g-leisure: #6f8a3a; --g-other: var(--ink-3); --g-all: var(--sage);
   --scrim: rgba(51, 49, 45, .42);
   --seg-on: #ffffff; /* 나눔 단추의 고른 칸: 먹색으로 칠하지 않고 홈(oat-deep)보다 한 단계 밝은 면(D-048) */
   --wait-glow: rgba(255, 255, 255, .55); /* 불러오는 중 자리 표시 위를 지나가는 빛 */
@@ -49,6 +53,9 @@
     --primary: #edeae4; --on-primary: #1c1b19;
     --warn-bg: #3a3220; --warn-ink: #f3d58a;
     --who-shared: #357a3a; --who-child: #ab9017; --who-husband: #4284c5; --who-wife: #ca6e5d;
+    /* 다크 귀리 면(#262421) 위에서 따로 검사한 단계 */
+    --g-food: #d4694d; --g-living: #5089d6; --g-transport: #b8890f; --g-housing: #1a9e8f;
+    --g-taxloan: #8f6ad0; --g-care: #e0789a; --g-leisure: #76a034;
     --scrim: rgba(0, 0, 0, .55);
     --seg-on: #45413a;
     --wait-glow: rgba(255, 255, 255, .06);
@@ -661,6 +668,61 @@ select.input { padding: 9px 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .sw.exp { background: var(--chart-exp); } .sw.inc { background: var(--chart-inc); }
+
+/* 지출 비율(원형)과 항목별 지출 흐름(D-065). 색은 항목에 붙는다(.g-키) */
+.sw.g-food, .dot.g-food { background: var(--g-food); } .sw.g-living, .dot.g-living { background: var(--g-living); }
+.sw.g-transport, .dot.g-transport { background: var(--g-transport); } .sw.g-housing, .dot.g-housing { background: var(--g-housing); }
+.sw.g-taxloan, .dot.g-taxloan { background: var(--g-taxloan); } .sw.g-care, .dot.g-care { background: var(--g-care); }
+.sw.g-leisure, .dot.g-leisure { background: var(--g-leisure); } .sw.g-other, .dot.g-other { background: var(--g-other); }
+.sw.g-all { background: var(--g-all); } .sw.prev { background: var(--ink-3); opacity: .55; }
+.share-seg { margin-bottom: 12px; }
+.share-body { display: grid; grid-template-columns: minmax(120px, 156px) 1fr; gap: 14px; align-items: center; }
+.donut { width: 100%; height: auto; display: block; }
+.donut .slice { transition: opacity var(--dur-swap) var(--ease-out), stroke-dasharray var(--dur-quick) var(--ease-smooth), stroke-dashoffset var(--dur-quick) var(--ease-smooth); }
+.donut .slice.dim { opacity: .3; }
+.donut .g-food { stroke: var(--g-food); } .donut .g-living { stroke: var(--g-living); } .donut .g-transport { stroke: var(--g-transport); }
+.donut .g-housing { stroke: var(--g-housing); } .donut .g-taxloan { stroke: var(--g-taxloan); } .donut .g-care { stroke: var(--g-care); }
+.donut .g-leisure { stroke: var(--g-leisure); } .donut .g-other { stroke: var(--g-other); }
+.donut .donut-k { fill: var(--ink-2); font-size: 13px; font-weight: 500; font-family: var(--font-ui); }
+.donut .donut-v { fill: var(--ink); font-size: 19px; font-weight: 700; font-family: var(--font-ui); }
+.share-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.share-list li { display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; align-items: center; padding: 4px 0; transition: opacity var(--dur-swap) var(--ease-out); }
+.share-list li.dim { opacity: .45; }
+.share-list .nm { font-size: 14px; font-weight: 500; color: var(--ink); min-width: 0; }
+.share-list .pct { font-size: 14px; font-weight: 700; color: var(--ink); text-align: right; }
+.share-list .amt { grid-column: 2 / 4; font-size: 12px; color: var(--ink-2); margin-top: -2px; }
+.share-note { margin: 12px 0 0; }
+.flow-chips { margin-bottom: 10px; }
+/* 휴대폰: 항목 단추를 한 줄로 두고 옆으로 밀어 본다(여덟 개가 세 줄을 차지하지 않게) */
+@media (width < 960px) {
+  .flow-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .flow-chips::-webkit-scrollbar { display: none; }
+  .flow-chips .chip { flex: none; }
+}
+/* 넓은 화면: 원형을 조금 키우고 목록이 끝까지 벌어지지 않게 */
+@media (width >= 960px) {
+  .share-body { grid-template-columns: 200px minmax(0, 360px); gap: 32px; }
+  .flow-chart { max-height: 220px; } /* 폭을 따라 커지면 글자까지 커진다(12개월 막대와 같은 처리) */
+}
+.flow-chips .chip { background: var(--canvas); }
+.flow-chips .chip[aria-pressed="true"] { background: var(--primary); }
+.flow-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.flow-chart .grid { stroke: var(--oat-deep); stroke-width: 1; }
+.flow-chart .axis { fill: var(--ink-2); font-size: 10px; font-family: var(--font-ui); }
+.flow-chart .val { fill: var(--ink); font-size: 11px; font-weight: 700; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
+.flow-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.flow-chart .line.prev { stroke: var(--ink-3); opacity: .55; }
+.flow-chart .line.g-all, .flow-chart .end.g-all { stroke: var(--g-all); } .flow-chart .line.g-food { stroke: var(--g-food); } .flow-chart .line.g-living { stroke: var(--g-living); }
+.flow-chart .line.g-transport { stroke: var(--g-transport); } .flow-chart .line.g-housing { stroke: var(--g-housing); } .flow-chart .line.g-taxloan { stroke: var(--g-taxloan); }
+.flow-chart .line.g-care { stroke: var(--g-care); } .flow-chart .line.g-leisure { stroke: var(--g-leisure); } .flow-chart .line.g-other { stroke: var(--g-other); }
+.flow-chart .end { stroke: var(--oat); stroke-width: 2; }
+.flow-chart .end.g-all { fill: var(--g-all); stroke: var(--oat); } .flow-chart .end.g-food { fill: var(--g-food); } .flow-chart .end.g-living { fill: var(--g-living); }
+.flow-chart .end.g-transport { fill: var(--g-transport); } .flow-chart .end.g-housing { fill: var(--g-housing); } .flow-chart .end.g-taxloan { fill: var(--g-taxloan); }
+.flow-chart .end.g-care { fill: var(--g-care); } .flow-chart .end.g-leisure { fill: var(--g-leisure); } .flow-chart .end.g-other { fill: var(--g-other); }
+.flow-chart .cross line { stroke: var(--ink-3); stroke-width: 1; }
+.flow-chart .cross .prev-dot { fill: var(--ink-3); stroke: var(--oat); stroke-width: 2; }
+.flow-chart .hit { fill: transparent; cursor: crosshair; }
+.flow-card .legend { margin-bottom: 2px; }
 .month-chart { width: 100%; height: auto; display: block; touch-action: manipulation; }
 .month-chart .grid { stroke: var(--oat-deep); stroke-width: 1; }
 .month-chart .axis { fill: var(--ink-2); font-size: 10px; font-family: var(--font-ui); }
@@ -1050,6 +1112,7 @@ input[type="search"].input { -webkit-appearance: none; appearance: none; }
   .wait-bar { animation: wait-in var(--dur-quick) linear 200ms both; background: var(--oat-deep); }
   .wait-done { animation: wait-in var(--dur-sheet) linear; }
   .cat-bar i, .trend-bar i, .bt-bar i, .month-chart .b, .fuel-chart .line, .fuel-chart .dot, .table-view tbody tr { animation: none; transition: none; }
+  .donut .slice, .share-list li { transition: none; }
 }
 
 /* 함께 기억할 것(D-038): 달력 화면 묶음, 기억할 것 화면, 적기 시트 */

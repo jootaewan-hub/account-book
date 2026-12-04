@@ -94,8 +94,8 @@ export function BillReview({ bill, householdId, today, categories, onSaved, onRe
             {date && recurring && (
               <span className="tx-meta">
                 {rec
-                  ? `고정 탭의 '${rec.title}' ${Number(date.slice(5, 7))}월 분으로 넣어요. 입력할 차례 알림이 꺼져요.`
-                  : `고정 탭의 관리비·공과금에 '관리비' 항목을 만들어 ${Number(date.slice(5, 7))}월 분으로 넣어요. 다음 달부터 입력할 차례를 알려 드려요.`}
+                  ? `고정·할부 탭의 '${rec.title}' ${Number(date.slice(5, 7))}월 분으로 넣어요. 입력할 차례 알림이 꺼져요.`
+                  : `고정·할부 탭의 관리비·공과금에 '관리비' 항목을 만들어 ${Number(date.slice(5, 7))}월 분으로 넣어요. 다음 달부터 입력할 차례를 알려 드려요.`}
               </span>
             )}
           </div>

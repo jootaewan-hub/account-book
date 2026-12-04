@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+// 통계 지출 비율(원형)·항목별 지출 흐름(D-065) 화면
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { afterEach, expect, it } from 'vitest'
+import { SpendFlowCard, SpendShareCard } from '../../src/components/SpendCharts'
+import type { Category, Transaction } from '../../src/lib/types'
+
+afterEach(cleanup)
+
+const categories = ['장보기', '교통', '대출이자', '세금·수수료'].map((name, i) => ({ id: `c${i}`, household_id: 'h', type: 'expense', name, sort: i, archived: false }) as Category)
+let seq = 0
+const tx = (cat: number, amount: number, date: string): Transaction => ({
+  id: String(++seq), household_id: 'h', type: 'expense', occurred_on: date, amount, title: '', memo: null, category_id: `c${cat}`,
+  payment_method_id: null, scope: 'shared', source: 'manual', created_by: 'u', created_at: '', recurring_id: null, platform: null,
+})
+const cur = [tx(0, 300000, '2026-12-01'), tx(1, 100000, '2026-12-02'), tx(2, 400000, '2026-12-03'), tx(3, 200000, '2026-12-03')]
+const prev = [tx(0, 100000, '2026-11-01'), tx(1, 50000, '2026-11-02')]
+
+function Share() {
+  const [exclude, setExclude] = useState(false)
+  return <SpendShareCard cur={cur} categories={categories} m={12} exclude={exclude} onExclude={setExclude} />
+}
+
+it('지출 비율: 모두 포함과 세금·대출이자 빼고를 바꾸면 %와 분모가 바뀐다', () => {
+  render(<Share />)
+  const list = () => screen.getByRole('list')
+  expect(within(list()).getByText('세금·대출이자')).toBeTruthy()
+  expect(within(list()).getByText('30%')).toBeTruthy()
+  expect(screen.getByText(/세금·대출이자 600,000원\(60%\)까지 넣은 1,000,000원/)).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '세금·대출이자 빼고' }))
+  expect(within(list()).queryByText('세금·대출이자')).toBeNull()
+  expect(within(list()).getByText('75%')).toBeTruthy()
+  expect(within(list()).getByText('25%')).toBeTruthy()
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 400,000원')
+})
+
+it('항목별 지출 흐름: 이번 달 오늘까지와 지난달 같은 날까지를 견주고, 항목을 고르면 그 항목만', () => {
+  render(<SpendFlowCard cur={cur} prev={prev} categories={categories} ym="2026-12" prevYm="2026-11" upto={4} exclude={false} />)
+  expect(screen.getByText('오늘(4일)까지 전체 지출 1,000,000원. 11월 4일까지보다 850,000원 더 썼어요.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '교통비' }))
+  expect(screen.getByText('오늘(4일)까지 교통비 100,000원. 11월 4일까지보다 50,000원 더 썼어요.')).toBeTruthy()
+  // 쓴 적 없는 항목은 단추가 없다
+  expect(screen.queryByRole('button', { name: '보험·의료' })).toBeNull()
+})
+
+it('항목별 지출 흐름: 전체에서 세금·대출이자를 빼면 그 말이 이름에 붙는다', () => {
+  render(<SpendFlowCard cur={cur} prev={prev} categories={categories} ym="2026-12" prevYm="2026-11" upto={4} exclude />)
+  expect(screen.getByText(/세금·대출이자 뺀 지출 400,000원/)).toBeTruthy()
+})

@@ -123,7 +123,7 @@ function reminderDate(): string | null {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null
 }
 
-const TITLE: Record<Tab, string> = { cal: '우리집', list: '내역', grocery: '장보기', recipes: '레시피', stats: '통계', fixed: '고정 지출', explore: '알아보기', notes: '함께 기억할 것', settings: '설정' }
+const TITLE: Record<Tab, string> = { cal: '우리집', list: '내역', grocery: '장보기', recipes: '레시피', stats: '통계', fixed: '고정·할부', explore: '알아보기', notes: '함께 기억할 것', settings: '설정' }
 
 /** 따로 받는 화면이 오는 동안의 자리. 한 화면이 그리다 멈추면 그 자리에만 오류를 보이고, 다른 탭으로 옮기면(key) 풀린다 */
 function Screen({ name, children }: { name: string; children: ReactNode }) {
@@ -299,7 +299,7 @@ function Ledger({ household, meta, userId, email }: {
     setYm(input.occurred_on.slice(0, 7))
     setSel(input.occurred_on)
     await reload()
-    toast(id ? '수정했어요' : split ? '저장했어요. 할부 남은 회차는 고정 탭의 할부에 넣었어요' : '저장했어요', true)
+    toast(id ? '수정했어요' : split ? '저장했어요. 할부 남은 회차는 고정·할부 탭에 넣었어요' : '저장했어요', true)
   }
 
   // 새 버전을 이 기기에서 처음 열면 한 번 알린다(바뀐 점은 설정 > 앱의 업데이트 내역)
@@ -474,7 +474,7 @@ function Ledger({ household, meta, userId, email }: {
           <button className="tab" aria-current={tab === 'cal' ? 'page' : undefined} onClick={() => setTab('cal')}><CalendarIcon on={tab === 'cal'} />달력</button>
           <button className="tab" aria-current={tab === 'list' ? 'page' : undefined} onClick={() => openList()}><ListIcon on={tab === 'list'} />내역</button>
           <button className="tab" aria-current={tab === 'stats' ? 'page' : undefined} onClick={() => setTab('stats')}><ChartIcon on={tab === 'stats'} />통계</button>
-          <button className="tab" aria-current={tab === 'fixed' ? 'page' : undefined} onClick={() => setTab('fixed')}><RepeatIcon on={tab === 'fixed'} />고정</button>
+          <button className="tab" aria-current={tab === 'fixed' ? 'page' : undefined} onClick={() => setTab('fixed')}><RepeatIcon on={tab === 'fixed'} />고정·할부</button>
           <button className="tab" aria-current={tab === 'grocery' ? 'page' : undefined} onClick={() => setTab('grocery')}><CartIcon on={tab === 'grocery'} />장보기</button>
           <button className="tab" aria-current={tab === 'recipes' ? 'page' : undefined} onClick={() => setTab('recipes')}><CookingPotIcon on={tab === 'recipes'} />레시피</button>
           <button className="tab" aria-current={tab === 'explore' ? 'page' : undefined} onClick={() => setTab('explore')}><SearchIcon on={tab === 'explore'} />알아보기</button>

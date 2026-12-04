@@ -5,7 +5,7 @@ import type { Category, Transaction, TxType } from './types'
 /** 두루뭉술한 분류. 더 구체적인 제안이 있으면 그쪽을 쓴다 */
 export const VAGUE_CATEGORIES = new Set(['기타', '쇼핑', '생활용품'])
 
-/** '어디서 샀나'에서 빼는 분류: 산 게 아니라 내는 돈 */
+/** '구매처별 지출'에서 빼는 분류: 산 게 아니라 내는 돈 */
 export const NON_PURCHASE_CATEGORIES = new Set(['대출이자', '관리비', '보험', '통신', '월세·주거', '세금·수수료'])
 
 // [분류 이름, 키워드들]. 구체적인 것(배달·카페·주방용품)을 넓은 것(외식·식비·장보기)보다 앞에 둔다.
@@ -88,7 +88,7 @@ export function normMerchant(title: string): string {
 const squash = (s: string) => s.replace(/\s+/g, '').toLowerCase()
 
 /**
- * 플랫폼 없는 결제의 가게 이름(통계 어디서 샀나, D-031 보충). 저장할 때 남긴 가게 이름(merchant, D-032)이 있으면 그것을 쓴다.
+ * 플랫폼 없는 결제의 가게 이름(통계 구매처별 지출, D-031 보충). 저장할 때 남긴 가게 이름(merchant, D-032)이 있으면 그것을 쓴다.
  * 없으면 내역 이름인데, 상품별로 나눠 저장한 영수증의 줄은 내역 이름이 상품명이라(품목 하나, 그 이름 = 내역 이름) 가게가 아니고,
  * 따로 넣은 배송비 줄도 그렇다. 둘과 이름이 빈 결제는 null
  */

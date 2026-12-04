@@ -190,7 +190,7 @@ export function monthTips({ cur, prev, ym, today, categories }: InsightInput): T
   const big = cur.filter((t) => t.type === 'expense' && t.title && !t.recurring_id).sort((a, b) => netAmount(b) - netAmount(a))[0]
   if (big && netAmount(big) / total >= 0.3) {
     tips.push({ key: 'fixed', saving: null,
-      text: `${big.title} ${won(netAmount(big))}원이 이번 달의 ${pct(netAmount(big), total)}%예요. 매달 나가는 돈이라면 고정 탭에 등록해 두면 날짜에 맞춰 자동으로 들어가요.` })
+      text: `${big.title} ${won(netAmount(big))}원이 이번 달의 ${pct(netAmount(big), total)}%예요. 매달 나가는 돈이라면 고정·할부 탭에 등록해 두면 날짜에 맞춰 자동으로 들어가요.` })
   }
 
   // 분류가 안 나뉘어 있다

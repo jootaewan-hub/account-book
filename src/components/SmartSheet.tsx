@@ -311,7 +311,7 @@ export function SmartSheet({ open, mode, today, householdId, lookup, categories,
       for (const [tx, links] of linksByTx(lines, picks, txOf)) {
         try { linked += await linkGroceryItems(tx, links) } catch { linkFailed = true }
       }
-      const parts = [installments ? `${saved}건 저장했어요. 할부 남은 회차는 고정 탭의 할부에 넣었어요` : null,
+      const parts = [installments ? `${saved}건 저장했어요. 할부 남은 회차는 고정·할부 탭에 넣었어요` : null,
         linked ? `장보기 품목 ${linked}개를 연결했어요` : null, linkFailed ? '장보기 연결은 하지 못했어요' : null,
         fuelSaved ? `주유 기록 ${fuelSaved}건을 넣었어요` : null, fuelFailed ? '주유 기록은 저장하지 못했어요' : null,
         photosFailed ? '영수증 사진은 저장하지 못했어요' : null].filter(Boolean)

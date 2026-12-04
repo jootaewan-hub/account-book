@@ -27,7 +27,7 @@ export function InstallmentPicker({ id, amount, months, split, onChange }: {
           <input type="checkbox" checked={split} onChange={(e) => onChange({ split: e.target.checked })} />
           <span>
             달마다 나눠 넣기: 이 날짜에 <b className="num">{won(plan.first)}원</b>, 다음 달부터 {months - 1}번 <b className="num">{won(plan.rest)}원</b>씩
-            (고정 탭의 할부로 날짜가 되면 자동으로 들어가요)
+            (고정·할부 탭에 두고 날짜가 되면 자동으로 들어가요)
           </span>
         </label>
       )}

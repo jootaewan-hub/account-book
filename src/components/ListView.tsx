@@ -82,7 +82,7 @@ export function ListView({ cur, future = false, loading = false, periodSearch, l
     if (focus.kind === 'category') return t.category_id === focus.id
     const p = platformOfTx(t)
     if (focus.kind === 'merchant') return !p && storeOfTx(t) === focus.name
-    // 가게 이름 없는 결제 줄: 플랫폼도 가게 이름도 모르는 내역만(통계 어디서 샀나와 같은 storeOfTx)
+    // 가게 이름 없는 결제 줄: 플랫폼도 가게 이름도 모르는 내역만(통계 구매처별 지출과 같은 storeOfTx)
     return focus.name === OTHER_PLATFORM ? !p && !storeOfTx(t) : p === focus.name
   }
   const list = (rangeKey ? range?.rows ?? [] : cur).filter((t) => (filter === 'all' || t.scope === filter) && inFocus(t) && (!needle || matches(t)))

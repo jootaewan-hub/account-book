@@ -15,7 +15,7 @@ const prevYm = (() => { const [y, m] = ym.split('-').map(Number); return m === 1
 /** n일 전 날짜(한국 시간). 영수증 비교·주유 추이처럼 '며칠 전'이 뜻을 갖는 장면에 쓴다 */
 const daysAgo = (n) => new Date(kst.getTime() - n * 86_400_000).toISOString().slice(0, 10)
 
-const EXPENSE = ['식비', '외식', '카페', '배달', '장보기', '생활용품', '교통', '차량·주유', '통신', '관리비', '구독', '의료', '문화', '기타']
+const EXPENSE = ['식비', '외식', '카페', '배달', '장보기', '생활용품', '교통', '차량·주유', '통신', '관리비', '대출이자', '세금·수수료', '보험', '구독', '의료', '문화', '기타']
 const categories = [
   // '문화'는 숨긴 분류(설정의 분류 칩이 숨김으로 보이는지 캡처로 본다)
   ...EXPENSE.map((name, i) => ({ id: `c${i}`, household_id: HH, type: 'expense', name, sort: i + 1, archived: name === '문화' })),
@@ -48,6 +48,14 @@ const transactions = [
   tx('t10', 15, 100000, '냉장고', '기타', { category_id: null, memo: '할부 3/6회', source: 'recurring', recurring_id: 'r4', recurring_month: `${ym}-01` }),
   tx('t6', 14, 23800, '배달의민족', '배달'),
   tx('t7', 18, 9800, '휴지 30롤', '생활용품', { platform: '쿠팡' }),
+  // 통계 지출 비율의 두 보기(D-065): 세금·대출이자를 넣고 빼면 비율이 달라 보이게
+  tx('t11', 2, 412000, '주택담보대출 이자', '대출이자'),
+  tx('t12', 3, 96000, '자동차세', '세금·수수료'),
+  // 항목별 지출 흐름(D-065)이 견줄 지난달 내역: 날마다 조금씩 쌓인다
+  ...[[1, 52000, '이마트', '장보기'], [2, 18000, '동네 분식', '식비'], [3, 400000, '주택담보대출 이자', '대출이자'], [4, 31000, '홈플러스', '장보기'],
+    [6, 12500, '지하철·버스', '교통'], [9, 64000, '쿠팡', '생활용품'], [12, 45000, '외식', '외식'], [15, 52000, 'SK에너지', '차량·주유'],
+    [18, 38000, '이마트', '장보기'], [22, 59000, '통신요금', '통신'], [25, 27000, '배달의민족', '배달'], [28, 41000, '롯데마트', '장보기']]
+    .map(([d, amount, title, c], k) => tx(`tp${k}`, 1, amount, title, c, { occurred_on: `${prevYm}-${String(d).padStart(2, '0')}` })),
   // 고지서로 넣은 지난달 분 관리비: 고정 탭의 '아파트 관리비'(r3) 이번 달 분으로 연결돼 '지난번 금액'과 합계에 보인다
   tx('t8', 26, 167860, `관리비 (${Number(prevYm.slice(5))}월분)`, '관리비',
     { recurring_id: 'r3', recurring_month: `${ym}-01`, source: 'photo', memo: `관리비 고지서 ${Number(prevYm.slice(5))}월분` }),
@@ -299,7 +307,7 @@ export const TABLES = {
       category_id: categories.find((c) => c.name === '구독')?.id ?? null, payment_method_id: null, scope: 'shared', start_month: '2026-01-01',
       end_month: null, generated_through: null, active: true, memo: null, installment_months: null, created_by: ME, created_at: ago(200), updated_at: ago(200) },
     { id: 'r2', household_id: HH, kind: 'fixed', type: 'expense', title: '자동차 취득세 할부', amount: 120000, day_of_month: 10, every_months: 1,
-      category_id: categories.find((c) => c.name === '세금')?.id ?? null, payment_method_id: null, scope: 'shared', start_month: '2026-09-01',
+      category_id: categories.find((c) => c.name === '세금·수수료')?.id ?? null, payment_method_id: null, scope: 'shared', start_month: '2026-09-01',
       end_month: '2027-02-01', generated_through: null, active: true, memo: null, installment_months: null, created_by: ME, created_at: ago(40), updated_at: ago(40) },
     { id: 'r3', household_id: HH, kind: 'utility', type: 'expense', title: '아파트 관리비', amount: null, day_of_month: 25, every_months: 1,
       category_id: categories.find((c) => c.name === '관리비')?.id ?? null, payment_method_id: null, scope: 'shared', start_month: '2026-01-01',

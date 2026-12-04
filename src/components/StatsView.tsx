@@ -4,12 +4,14 @@ import { addMonths, dayOf, monthRange, parseYM } from '../lib/dates'
 import { won } from '../lib/format'
 import { categoryTrend, monthFacts, monthTips, weeklySpend } from '../lib/insights'
 import { sumType } from '../lib/ledger'
+import { lsGet, lsSet } from '../lib/localPrefs'
 import { SCOPE_LABEL, SCOPES, type Lookup } from '../lib/lookup'
 import { categoryBreakdown, monthSeries, OTHER_PLATFORM, pctChange, platformBreakdown, scopeSplit, type MonthPoint } from '../lib/stats'
 import type { Category, Household, MonthTotal, Transaction } from '../lib/types'
 import { BillCard } from './BillCard'
 import { FuelCard } from './FuelCard'
 import { Bar, StatsWait, useAppear } from './Loading'
+import { SpendFlowCard, SpendShareCard } from './SpendCharts'
 
 interface Props {
   household: Household
@@ -50,6 +52,9 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
   // 펼친 분류 (undefined: 없음, null: '분류 없음')
   const [openCat, setOpenCat] = useState<string | null | undefined>(undefined)
   const [err, setErr] = useState('')
+  // 지출 비율·흐름에서 세금·대출이자를 뺄지(D-065). 기기에 기억해 다음에 열어도 같은 보기
+  const [noTaxLoan, setNoTaxLoan] = useState(() => lsGet('stats-no-taxloan') === '1')
+  const chooseNoTaxLoan = (v: boolean) => { setNoTaxLoan(v); lsSet('stats-no-taxloan', v ? '1' : '0') }
   const appear = useAppear(loading)
 
   useEffect(() => { setSel(ym); setOpenCat(undefined) }, [ym])
@@ -129,10 +134,16 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
           <p className="plan-note">
             {future
               ? <>고정지출 예정 <b className="num">{won(planSum)}원</b>({planned.length}건)이 들어 있어요. 아직 오지 않은 달이라 지난달·작년과 비교하지 않아요.</>
-              : <>분류·주별·12개월에는 오늘 뒤에 나갈 고정지출 <b className="num">{won(planSum)}원</b>도 넣었어요.</>}
+              : <>비율·분류·주별·12개월에는 오늘 뒤에 나갈 고정지출 <b className="num">{won(planSum)}원</b>도 넣었어요.</>}
           </p>
         )}
       </div>
+
+      <SpendShareCard cur={cur} categories={categories} m={m} exclude={noTaxLoan} onExclude={chooseNoTaxLoan} />
+
+      {!future && (
+        <SpendFlowCard key={ym} cur={cur} prev={prev} categories={categories} ym={ym} prevYm={addMonths(ym, -1)} upto={upto} exclude={noTaxLoan} />
+      )}
 
       {!future && facts.length > 0 && (
         <div className="card">
@@ -191,7 +202,7 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
       </div>
 
       <div className="card">
-        <h2 className="section-title">어디에 썼나</h2>
+        <h2 className="section-title">분류별 지출</h2>
         {cats.length === 0 && <p className="empty">이번 달 지출이 없어요</p>}
         {cats.length > 0 && <p className="tx-meta" style={{ marginTop: -6, marginBottom: 6 }}>{future ? '' : noPrev ? '지난달 기록이 없어 비교하지 않아요. ' : ''}눌러서 여섯 달 추이와 내역을 봐요.</p>}
         {cats.map((c, i) => {
@@ -231,8 +242,8 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
       </div>
 
       <div className="card shop-card">
-        <h2 className="section-title">어디서 샀나</h2>
-        {platforms.length === 0 && <p className="empty">{sumType(cur, 'expense') > 0 ? '산 곳으로 묶을 지출이 없어요' : '이번 달 지출이 없어요'}</p>}
+        <h2 className="section-title">구매처별 지출</h2>
+        {platforms.length === 0 && <p className="empty">{sumType(cur, 'expense') > 0 ? '구매처로 묶을 지출이 없어요' : '이번 달 지출이 없어요'}</p>}
         {platforms.map((p, i) => (
           <button className="cat-row cat-btn" key={`${p.kind}:${p.name}`} onClick={() => onPlatform(p.name, p.kind)}>
             <div className="cat-top">

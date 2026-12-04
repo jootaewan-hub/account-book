@@ -119,7 +119,7 @@ const groceryShots = [
   { name: 'grocery-list-error-390-light', path: '/?demo=grocery-error', w: 390, c: 'light', wait: '목록을 불러오지 못했어요.' },
 ]
 
-const TAB_SLUG = { 달력: 'cal', 내역: 'list', 장보기: 'grocery', 통계: 'stats', 고정: 'fixed', 알아보기: 'explore', 설정: 'settings' }
+const TAB_SLUG = { 달력: 'cal', 내역: 'list', 장보기: 'grocery', 통계: 'stats', '고정·할부': 'fixed', 알아보기: 'explore', 설정: 'settings' }
 // 가계부 셸: 탭 이름(아래 탭·왼쪽 메뉴의 글자)으로 연다. 설정은 '설정' 버튼(휴대폰 톱니, 넓은 화면 메뉴 줄)
 const shellShots = [
   ...each((w, c) => ({ name: `shell-wishes-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', wishes: true, full: true })),
@@ -139,13 +139,13 @@ const shellShots = [
   // 움직임을 켠 화면: 자리 표시 위를 지나가는 빛이 밝게·어둡게 모두 보이는지
   ...both(390, (w, c) => ({ name: `shell-wait-stats-motion-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', hold: ['public.transactions'], holdWait: '.wait .card', motion: 'no-preference' })),
   ...both(390, (w, c) => ({ name: `shell-wait-fuel-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', hold: ['public.fuel_fills'], holdWait: '.fuel-card .wait', center: '.fuel-card' })),
-  ...both(390, (w, c) => ({ name: `shell-wait-fixed-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정', hold: ['public.recurring'], holdWait: '.wait-tx' })),
+  ...both(390, (w, c) => ({ name: `shell-wait-fixed-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정·할부', hold: ['public.recurring'], holdWait: '.wait-tx' })),
   ...both(390, (w, c) => ({ name: `shell-wait-cal-notes-${w}-${c}`, path: '/', w, c, shell: true, hold: ['public.notes'], holdWait: '.remember-card .wait', center: '.remember-card' })),
   ...each((w, c) => ({ name: `shell-wait-notes-${w}-${c}`, path: '/', w, c, shell: true, notes: true, hold: ['public.notes'], holdWait: '.remember-item' })),
   ...both(390, (w, c) => ({ name: `shell-wait-wishes-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', wishes: true, hold: ['grocery.purchase_wishes'], holdWait: '.wish-page .skeleton' })),
   // 따로 받는 화면 파일이 아직 안 왔을 때(Suspense): 통계 화면 파일을 잡아 둔다
   ...both(390, (w, c) => ({ name: `shell-wait-screen-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', holdUrl: '**/src/components/StatsView.tsx*', holdWait: '.wait .card' })),
-  ...['달력', '내역', '장보기', '통계', '고정', '알아보기', '설정'].flatMap((tab) =>
+  ...['달력', '내역', '장보기', '통계', '고정·할부', '알아보기', '설정'].flatMap((tab) =>
     each((w, c) => ({ name: `shell-${TAB_SLUG[tab]}-${w}-${c}`, path: '/', w, c, shell: true, tab, full: tab !== '장보기' }))),
   // 알아보기(D-035): 다나와 검색 결과, 상품을 눌러 연 쇼핑몰별 가격 시트, 공공데이터포털 활용신청 전
   ...each((w, c) => ({ name: `shell-explore-search-${w}-${c}`, path: '/', w, c, shell: true, tab: '알아보기', full: true, explore: { query: '비비고 왕교자' } })),
@@ -154,11 +154,11 @@ const shellShots = [
   // 다음 달(D-030): 고정지출 예정분이 나갈 돈에 들어가고 칸에는 점선 금액, 고른 날(15일)에 할부 예정 줄
   ...each((w, c) => ({ name: `shell-cal-next-${w}-${c}`, path: '/', w, c, shell: true, tab: '달력', full: true, next: true, calDay: 15 })),
   // 내역·통계·고정 탭 다음 달(D-030 보충): 예정 줄과 합계, 통계는 비교 문장 없이, 고정 탭은 그 달의 기록됨·예정·없음
-  ...['내역', '통계', '고정'].flatMap((tab) =>
+  ...['내역', '통계', '고정·할부'].flatMap((tab) =>
     each((w, c) => ({ name: `shell-${TAB_SLUG[tab]}-next-${w}-${c}`, path: '/', w, c, shell: true, tab, full: true, next: true }))),
   // 고정 탭 다른 달(D-030 보충 2): 두 달 전(취득세·냉장고는 시작 전이라 빠지고 넷플릭스만), 두·네·다섯 달 뒤(회차가 줄고 마지막, 끝남)
-  ...[-2, 2, 4, 5].flatMap((n) => both(390, (w, c) => ({ name: `shell-fixed-${n < 0 ? `back${-n}` : `ahead${n}`}-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정', full: true, months: n }))),
-  ...[-2, 4].map((n) => ({ name: `shell-fixed-${n < 0 ? `back${-n}` : `ahead${n}`}-1280-light`, path: '/', w: 1280, c: 'light', shell: true, tab: '고정', full: true, months: n })),
+  ...[-2, 2, 4, 5].flatMap((n) => both(390, (w, c) => ({ name: `shell-fixed-${n < 0 ? `back${-n}` : `ahead${n}`}-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정·할부', full: true, months: n }))),
+  ...[-2, 4].map((n) => ({ name: `shell-fixed-${n < 0 ? `back${-n}` : `ahead${n}`}-1280-light`, path: '/', w: 1280, c: 'light', shell: true, tab: '고정·할부', full: true, months: n })),
   // 장보기는 화면 높이 그대로: 아래 탭·담기 바가 화면 아래에 어떻게 겹치는지 본다
   ...both(390, (w, c) => ({ name: `shell-grocery-removed-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', remove: '삼겹살 600g' })),
   ...each((w, c) => ({ name: `shell-grocery-add-sheet-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기', sheet: SHEET_TEXT })),
@@ -171,8 +171,8 @@ const shellShots = [
   ...each((w, c) => ({ name: `shell-entry-sheet-${w}-${c}`, path: '/', w, c, shell: true, tab: '내역', record: true })),
   ...each((w, c) => ({ name: `shell-list-record-${w}-${c}`, path: '/', w, c, shell: true, tab: '내역', record: 'list' })),
   // 고정 탭: 기간을 정한 항목 고치기 시트(기간 6개월)와 고정지출 추가 시트(기간 '계속')
-  ...each((w, c) => ({ name: `shell-recurring-sheet-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정', rcOpen: '자동차 취득세 할부' })),
-  ...both(390, (w, c) => ({ name: `shell-recurring-add-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정', rcAdd: '고정지출' })),
+  ...each((w, c) => ({ name: `shell-recurring-sheet-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정·할부', rcOpen: '자동차 취득세 할부' })),
+  ...both(390, (w, c) => ({ name: `shell-recurring-add-${w}-${c}`, path: '/', w, c, shell: true, tab: '고정·할부', rcAdd: '고정지출' })),
   ...both(390, (w, c) => ({ name: `shell-deeplink-grocery-${w}-${c}`, path: '/?tab=grocery', w, c, shell: true })),
   // 레시피 탭(설계 2026-11-19): 레시피북(처리 줄·거르기·긴 이름), 상세(3인분으로 분수·덧붙임), 확인 화면, 요리 화면, 가진 재료, 모자란 재료 시트. 탭 줄 일곱 칸은 shell-grocery로 본다
   ...each((w, c) => ({ name: `shell-grocery-${w}-${c}`, path: '/', w, c, shell: true, tab: '장보기' })),
@@ -240,6 +240,11 @@ const shellShots = [
   ...both(390, (w, c) => ({ name: `shell-cal-anniv-row-${w}-${c}`, path: '/', w, c, shell: true, tab: '달력', months: MONTHS_TO_NOV || undefined, calDay: 20, center: '.day-plan' })),
   // 통계 탭 어디서 샀나(사용자 2026-10-26): 한 번만 간 가게도 '그 밖'으로 묶지 않고 가게마다 한 줄
   ...each((w, c) => ({ name: `shell-stats-shops-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.shop-card' })),
+  // 통계 지출 비율(D-065): 모두 포함과 세금·대출이자 빼고 두 보기, 항목별 지출 흐름(이번 달 오늘까지와 지난달)
+  ...each((w, c) => ({ name: `shell-stats-share-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.share-card' })),
+  ...both(390, (w, c) => ({ name: `shell-stats-share-net-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', presses: ['세금·대출이자 빼고'], center: '.share-card' })),
+  ...each((w, c) => ({ name: `shell-stats-flow-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.flow-card' })),
+  ...both(390, (w, c) => ({ name: `shell-stats-flow-food-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', presses: ['식비'], center: '.flow-card' })),
   // 주유소 영수증 확인 화면(설계 2026-10-21): 유종·주유량·리터당 칸과 지난 주유 대비. 가짜 응답(FUEL_RECEIPT)
   ...each((w, c) => ({ name: `shell-smart-fuel-${w}-${c}`, path: '/', w, c, shell: true, tab: '내역', receipt: true, fuel: true })),
   // 관리비 고지서 확인 화면(D-019): 고정 탭에 관리비 항목이 없으면 '관리비' 항목을 만든다는 안내, 있으면 그 항목에 연결한다는 안내. 가짜 고지서 응답(BILL)
