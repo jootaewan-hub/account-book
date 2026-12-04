@@ -711,6 +711,25 @@ select.input { padding: 9px 10px; }
 .share-txs b { font-weight: 600; }
 .share-all { width: 100%; margin-top: 10px; }
 .card .share-detail .ghost { background: var(--oat); border: 0; }
+/* 지출 비율·흐름의 움직임(D-065 보충, DESIGN.md Motion). 처음 그릴 때와 누른 것에 답할 때만, 금액 숫자는 굴리지 않는다 */
+@keyframes slice-sweep { from { stroke-dasharray: 0 1000; } }
+@keyframes share-in { from { opacity: 0; filter: blur(4px); } }
+@keyframes detail-open { from { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes detail-close { from { grid-template-rows: 1fr; opacity: 1; } to { grid-template-rows: 0fr; opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+/* 원형: 조각마다 자기 차례(--sd)에 자기 길이만큼(--sdur) 자라 12시부터 시계 방향으로 700ms에 한 바퀴(SpendCharts.tsx sweepAt) */
+.donut .slice { animation: slice-sweep var(--sdur, 1ms) linear var(--sd, 0ms) backwards; }
+/* 목록 줄: 원형이 그려지는 동안 위부터 차례로 흐림 4px→0과 투명도(위로 떠오르지 않는다) */
+.share-list li { animation: share-in 400ms var(--ease-out) backwards; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+/* 펼치기·접기: 높이 0fr↔1fr와 투명도, 안의 줄은 25ms씩 늦게 */
+.share-detail-wrap { display: grid; grid-template-rows: 1fr; animation: detail-open 300ms var(--ease-out) both; }
+.share-detail-wrap.closing { animation: detail-close 220ms var(--ease-out) forwards; }
+.share-detail-clip { min-height: 0; overflow: hidden; }
+.share-detail .share-cat, .share-txs li { animation: share-in 300ms var(--ease-out) backwards; animation-delay: calc(80ms + var(--i, 0) * 25ms); }
+/* 흐름 선: 처음과 항목을 바꿀 때 왼쪽부터 그어지고(지난달 먼저, 이번 달 80ms 뒤), 끝점과 값은 다 그은 뒤에 */
+.flow-chart .line { stroke-dasharray: 1; animation: line-draw 700ms var(--ease-out) both; }
+.flow-chart .line.now { animation-delay: 80ms; }
+.flow-chart .tip { animation: wait-in 200ms var(--ease-out) 650ms backwards; }
 .share-list .nm { font-size: 14px; font-weight: 500; color: var(--ink); min-width: 0; }
 .share-list .pct { font-size: 14px; font-weight: 700; color: var(--ink); text-align: right; }
 .share-list .amt { grid-column: 2 / 4; font-size: 12px; color: var(--ink-2); margin-top: -2px; }
@@ -1136,6 +1155,12 @@ input[type="search"].input { -webkit-appearance: none; appearance: none; }
   .wait-done { animation: wait-in var(--dur-sheet) linear; }
   .cat-bar i, .trend-bar i, .bt-bar i, .month-chart .b, .fuel-chart .line, .fuel-chart .dot, .table-view tbody tr { animation: none; transition: none; }
   .donut .slice, .share-list li { transition: none; }
+  /* 지출 비율·흐름: 그리기·흐림·높이 대신 투명도만 */
+  .donut .slice { animation: wait-in 300ms ease both; }
+  .share-list li, .share-detail .share-cat, .share-txs li { animation-name: wait-in; }
+  .share-detail-wrap { animation: wait-in 200ms ease both; }
+  .share-detail-wrap.closing { animation: fade-out 200ms ease forwards; }
+  .flow-chart .line { stroke-dasharray: none; animation: wait-in 300ms ease both; }
   .share-row:active { transform: none; }
 }
 

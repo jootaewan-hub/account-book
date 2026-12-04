@@ -1,5 +1,5 @@
 // 통계 탭의 지출 비율(원형)과 항목별 지출 흐름(D-065). 큰 항목은 lib/stats.ts의 SPEND_GROUPS.
-import { useMemo, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
 import { daysInMonth, parseYM } from '../lib/dates'
 import { won } from '../lib/format'
 import { dailyCumulative, groupDetail, SPEND_GROUPS, spendShare, type SpendGroupKey } from '../lib/stats'
@@ -8,6 +8,8 @@ import type { Category, Transaction } from '../lib/types'
 
 const man = (n: number) => (n >= 10_000 ? `${Math.round(n / 10_000).toLocaleString('ko-KR')}만` : won(n))
 const groupName = (k: SpendGroupKey) => SPEND_GROUPS.find((g) => g.key === k)!.name
+/** 줄 번호를 CSS 변수로 넘겨 차례로 나타나게 한다(통계 막대와 같은 방식) */
+const nth = (i: number) => ({ '--i': i }) as CSSProperties
 
 /** 두 보기를 고르는 단추. 지출 비율과 흐름의 '전체'가 같은 값을 쓴다 */
 export function TaxLoanToggle({ exclude, onChange }: { exclude: boolean; onChange: (v: boolean) => void }) {
@@ -39,27 +41,35 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
   onCategory: (id: string | null, name: string) => void
 }) {
   const all = useMemo(() => spendShare(cur, categories, false), [cur, categories])
-  const [sel, setSel] = useState<SpendGroupKey | null>(null)
-  const detail = useMemo(() => (sel ? groupDetail(cur, categories, sel) : null), [cur, categories, sel])
   const net = useMemo(() => spendShare(cur, categories, true), [cur, categories])
+  // 펼친 항목. closing이면 접히는 움직임(220ms) 뒤에 내린다
+  const [panel, setPanel] = useState<{ key: SpendGroupKey; closing: boolean } | null>(null)
+  const sel = panel && !panel.closing ? panel.key : null
+  const detail = useMemo(() => (panel ? groupDetail(cur, categories, panel.key) : null), [cur, categories, panel])
   const [hot, setHot] = useState<SpendGroupKey | null>(null)
+  useEffect(() => {
+    if (!panel?.closing) return
+    const t = setTimeout(() => setPanel((p) => (p?.closing ? null : p)), CLOSE_MS)
+    return () => clearTimeout(t)
+  }, [panel])
   const view = exclude ? net : all
   const taxLoan = all.rows.find((r) => r.key === 'taxloan')
-  // 세금·대출이자를 펼친 채 빼고 보기로 바꾸면 펼친 것을 닫는다
-  const selRow = view.rows.find((r) => r.key === sel)
-  const toggle = (k: SpendGroupKey) => setSel((v) => (v === k ? null : k))
-  const lit = hot ?? (selRow ? sel : null)
+  const panelRow = panel ? view.rows.find((r) => r.key === panel.key) : undefined
+  const toggle = (k: SpendGroupKey) => setPanel((p) => (p && !p.closing && p.key === k ? { key: k, closing: true } : { key: k, closing: false }))
+  // 세금·대출이자를 펼친 채 빼고 보기로 바꾸면 펼친 것을 바로 닫는다
+  const chooseExclude = (v: boolean) => { if (v && panel?.key === 'taxloan') setPanel(null); onExclude(v) }
+  const lit = hot ?? sel
   if (!all.total) return null
 
   return (
     <div className="card share-card">
       <h2 className="section-title">{m}월 지출 비율</h2>
-      <TaxLoanToggle exclude={exclude} onChange={onExclude} />
+      <TaxLoanToggle exclude={exclude} onChange={chooseExclude} />
       <div className="share-body">
-        <Donut rows={view.rows} total={view.total} hot={lit} onHot={setHot} onPick={toggle} />
+        <Donut rows={view.rows} keys={all.rows.map((r) => r.key)} total={view.total} hot={lit} onHot={setHot} onPick={toggle} />
         <ul className="share-list" aria-label={`${exclude ? '세금·대출이자 빼고' : '모두 포함'} 항목별 비율. 누르면 안에 든 내역`}>
-          {view.rows.map((r) => (
-            <li key={r.key} className={lit && lit !== r.key ? 'dim' : undefined} onPointerEnter={() => setHot(r.key)} onPointerLeave={() => setHot(null)}>
+          {view.rows.map((r, i) => (
+            <li key={r.key} style={nth(i)} className={lit && lit !== r.key ? 'dim' : undefined} onPointerEnter={() => setHot(r.key)} onPointerLeave={() => setHot(null)}>
               <button className="share-row" aria-expanded={sel === r.key} aria-controls="share-detail" onClick={() => toggle(r.key)}>
                 <i className={`sw g-${r.key}`} aria-hidden="true" />
                 <span className="nm">{r.name}</span>
@@ -70,32 +80,37 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
           ))}
         </ul>
       </div>
-      {selRow && detail && (
-        <div className="share-detail" id="share-detail">
-          <div className="share-detail-head">
-            <b><i className={`sw g-${selRow.key}`} aria-hidden="true" />{selRow.name}</b>
-            <span className="num">{won(selRow.amount)}원, {detail.txs.length}건</span>
+      {panel && panelRow && detail && (
+        // key: 다른 항목을 누르면 새로 펼친다. 펼치기·접기는 높이(0fr↔1fr)와 투명도(styles.css .share-detail-wrap)
+        <div key={panel.key} className={`share-detail-wrap${panel.closing ? ' closing' : ''}`}>
+          <div className="share-detail-clip">
+          <div className="share-detail" id="share-detail">
+            <div className="share-detail-head">
+              <b><i className={`sw g-${panelRow.key}`} aria-hidden="true" />{panelRow.name}</b>
+              <span className="num">{won(panelRow.amount)}원, {detail.txs.length}건</span>
+            </div>
+            <p className="share-sub">안에 든 분류</p>
+            <div className="share-cats">
+              {detail.cats.map((c, i) => (
+                <button key={c.id ?? 'none'} className="share-cat" style={nth(i)} onClick={() => onCategory(c.id, c.name)}>
+                  <span>{c.name} <span className="muted num">{c.count}건</span></span>
+                  <b className="num">{won(c.amount)}원</b>
+                </button>
+              ))}
+            </div>
+            <p className="share-sub">큰 지출{detail.txs.length > TOP_TXS ? ` ${TOP_TXS}건` : ''}</p>
+            <ul className="share-txs">
+              {detail.txs.slice(0, TOP_TXS).map((t, i) => (
+                <li key={t.id} style={nth(detail.cats.length + i)}>
+                  <span className="d num">{Number(t.occurred_on.slice(5, 7))}/{Number(t.occurred_on.slice(8, 10))}</span>
+                  <span className="t">{t.title || '이름 없음'}{t.planned && <span className="tag plan">예정</span>}</span>
+                  <b className="num">{won(netAmountOf(t))}원</b>
+                </li>
+              ))}
+            </ul>
+            <button className="ghost share-all" onClick={() => onGroup(panelRow.key, panelRow.name)}>{panelRow.name} 내역 {detail.txs.length}건 모두 보기</button>
           </div>
-          <p className="share-sub">안에 든 분류</p>
-          <div className="share-cats">
-            {detail.cats.map((c) => (
-              <button key={c.id ?? 'none'} className="share-cat" onClick={() => onCategory(c.id, c.name)}>
-                <span>{c.name} <span className="muted num">{c.count}건</span></span>
-                <b className="num">{won(c.amount)}원</b>
-              </button>
-            ))}
           </div>
-          <p className="share-sub">큰 지출{detail.txs.length > TOP_TXS ? ` ${TOP_TXS}건` : ''}</p>
-          <ul className="share-txs">
-            {detail.txs.slice(0, TOP_TXS).map((t) => (
-              <li key={t.id}>
-                <span className="d num">{Number(t.occurred_on.slice(5, 7))}/{Number(t.occurred_on.slice(8, 10))}</span>
-                <span className="t">{t.title || '이름 없음'}{t.planned && <span className="tag plan">예정</span>}</span>
-                <b className="num">{won(netAmountOf(t))}원</b>
-              </li>
-            ))}
-          </ul>
-          <button className="ghost share-all" onClick={() => onGroup(selRow.key, selRow.name)}>{selRow.name} 내역 {detail.txs.length}건 모두 보기</button>
         </div>
       )}
       <p className="tx-meta share-note">
@@ -109,25 +124,49 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
   )
 }
 
-/** 원형(도넛). 조각 사이 2px 틈, 가운데에 이 보기의 합계. 조각에 손을 대면 목록의 그 줄만 진하게, 누르면 그 항목을 펼친다 */
-function Donut({ rows, total, hot, onHot, onPick }: { rows: { key: SpendGroupKey; name: string; amount: number; pct: number }[]; total: number; hot: SpendGroupKey | null; onHot: (k: SpendGroupKey | null) => void; onPick: (k: SpendGroupKey) => void }) {
+/** 원형이 처음 그려지는 시간. 12시 방향에서 시계 방향으로 한 바퀴 */
+const SWEEP_MS = 700
+/** 펼친 항목이 접히는 시간(styles.css detail-close와 같다) */
+const CLOSE_MS = 220
+/** 감속 곡선(1-(1-t)^3)의 역: 바퀴의 p 지점에 닿는 시각. 조각마다 따로 움직여도 한 번의 감속하는 붓질처럼 보이게 */
+const sweepAt = (p: number) => 1 - Math.cbrt(1 - Math.min(1, Math.max(0, p)))
+
+/**
+ * 원형(도넛). 조각 사이 2px 틈, 가운데에 이 보기의 합계. 조각에 손을 대면 목록의 그 줄만 진하게, 누르면 그 항목을 펼친다.
+ * keys는 두 보기를 합친 항목: 빼고 보기에서 빠진 조각도 길이 0으로 남겨 두어, 보기를 바꾸면 조각이 줄고 늘며(250ms) 옮겨 간다.
+ * 처음 그릴 때는 조각마다 자기 차례(--sd)에 자기 길이만큼(--sdur) 자라 한 바퀴가 이어 그려진다(styles.css slice-sweep)
+ */
+function Donut({ rows, keys, total, hot, onHot, onPick }: {
+  rows: { key: SpendGroupKey; name: string; amount: number; pct: number }[]
+  keys: SpendGroupKey[]
+  total: number
+  hot: SpendGroupKey | null
+  onHot: (k: SpendGroupKey | null) => void
+  onPick: (k: SpendGroupKey) => void
+}) {
   const C = 100, R = 78, SW = 26
   const circ = 2 * Math.PI * R
   const gap = rows.length > 1 ? 2 : 0
-  // 조각마다 시작 자리(앞 조각 길이의 합)
-  const lens = rows.map((r) => (r.amount / total) * circ)
+  const byKey = new Map(rows.map((r) => [r.key, r]))
+  // 조각마다 길이와 시작 자리(앞 조각 길이의 합). 이 보기에 없는 항목은 길이 0
+  const lens = keys.map((k) => ((byKey.get(k)?.amount ?? 0) / (total || 1)) * circ)
   const starts = lens.map((_, i) => lens.slice(0, i).reduce((s, v) => s + v, 0))
   return (
     <svg className="donut" viewBox="0 0 200 200" role="img"
       aria-label={`지출 비율 원형 그래프, 합계 ${won(total)}원: ${rows.map((r) => `${r.name} ${r.pct}%`).join(', ')}`}>
       <g transform={`rotate(-90 ${C} ${C})`}>
-        {rows.map((r, i) => (
-          <circle key={r.key} className={`slice g-${r.key}${hot && hot !== r.key ? ' dim' : ''}`} cx={C} cy={C} r={R} fill="none" strokeWidth={SW}
-            strokeDasharray={`${Math.max(0, lens[i] - gap)} ${circ}`} strokeDashoffset={-starts[i]}
-            onPointerEnter={() => onHot(r.key)} onPointerLeave={() => onHot(null)} onClick={() => onPick(r.key)}>
-            <title>{`${r.name} ${r.pct}%, ${won(r.amount)}원`}</title>
-          </circle>
-        ))}
+        {keys.map((k, i) => {
+          const r = byKey.get(k)
+          const a = sweepAt(starts[i] / circ), b = sweepAt((starts[i] + lens[i]) / circ)
+          const sweep = { '--sd': `${Math.round(a * SWEEP_MS)}ms`, '--sdur': `${Math.max(1, Math.round((b - a) * SWEEP_MS))}ms` } as CSSProperties
+          return (
+            <circle key={k} className={`slice g-${k}${hot && hot !== k ? ' dim' : ''}`} cx={C} cy={C} r={R} fill="none" strokeWidth={SW} style={sweep}
+              strokeDasharray={`${Math.max(0, lens[i] - gap)} ${circ}`} strokeDashoffset={-starts[i]} aria-hidden={r ? undefined : true}
+              onPointerEnter={r ? () => onHot(k) : undefined} onPointerLeave={r ? () => onHot(null) : undefined} onClick={r ? () => onPick(k) : undefined}>
+              {r && <title>{`${r.name} ${r.pct}%, ${won(r.amount)}원`}</title>}
+            </circle>
+          )
+        })}
       </g>
       <text x={C} y={C - 6} textAnchor="middle" className="donut-k">{hot ? groupName(hot) : '합계'}</text>
       <text x={C} y={C + 16} textAnchor="middle" className="donut-v num">
@@ -229,10 +268,11 @@ function FlowChart({ now, prev, days, group, hover, onHover, m, pm }: {
         </g>
       ))}
       {ticks.map((d) => <text key={d} x={x(d)} y={H - 6} className="axis" textAnchor="middle">{d}일</text>)}
-      {prev.length > 0 && <path d={path(prev)} className="line prev" />}
-      {endNow > 0 && <path d={path(now)} className={`line now g-${group}`} />}
-      {endNow > 0 && <circle cx={x(endNow)} cy={y(now[endNow - 1])} r={4.5} className={`end g-${group}`} />}
-      {endNow > 0 && <text x={x(endNow) + 7} y={y(now[endNow - 1]) - 7} className="val">{man(now[endNow - 1])}</text>}
+      {/* 선은 처음과 항목을 바꿀 때(key) 왼쪽부터 그어진다(pathLength 1에 대시, styles.css line-draw). 내역이 바뀌어 모양만 달라질 때는 다시 긋지 않는다 */}
+      {prev.length > 0 && <path key={`p-${group}`} d={path(prev)} pathLength={1} className="line prev" />}
+      {endNow > 0 && <path key={`n-${group}`} d={path(now)} pathLength={1} className={`line now g-${group}`} />}
+      {endNow > 0 && <circle key={`d-${group}`} cx={x(endNow)} cy={y(now[endNow - 1])} r={4.5} className={`end tip g-${group}`} />}
+      {endNow > 0 && <text key={`v-${group}`} x={x(endNow) + 7} y={y(now[endNow - 1]) - 7} className="val tip">{man(now[endNow - 1])}</text>}
       {hover !== null && (
         <g className="cross">
           <line x1={x(hover)} x2={x(hover)} y1={T} y2={T + ph} />

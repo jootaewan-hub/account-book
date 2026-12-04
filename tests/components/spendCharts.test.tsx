@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // 통계 지출 비율(원형)·항목별 지출 흐름(D-065) 화면
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { SpendFlowCard, SpendShareCard } from '../../src/components/SpendCharts'
@@ -38,7 +38,7 @@ it('지출 비율: 모두 포함과 세금·대출이자 빼고를 바꾸면 %�
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 400,000원')
 })
 
-it('지출 비율: 항목을 누르면 안에 든 분류와 큰 지출이 펼쳐지고, 내역 탭으로 넘길 수 있다', () => {
+it('지출 비율: 항목을 누르면 안에 든 분류와 큰 지출이 펼쳐지고, 내역 탭으로 넘길 수 있다', async () => {
   calls.length = 0
   render(<Share />)
   const row = screen.getByRole('button', { name: /세금·대출이자\s*60%/ })
@@ -56,12 +56,32 @@ it('지출 비율: 항목을 누르면 안에 든 분류와 큰 지출이 펼쳐
   // 펼친 채 세금·대출이자를 빼고 보면 펼친 것이 닫힌다
   fireEvent.click(screen.getByRole('button', { name: '세금·대출이자 빼고' }))
   expect(document.getElementById('share-detail')).toBeNull()
-  // 같은 줄을 다시 누르면 닫힌다
+  // 같은 줄을 다시 누르면 접히는 움직임(220ms) 뒤에 닫힌다. 접히는 동안 줄은 이미 닫힘으로 읽힌다
   const food = screen.getByRole('button', { name: /식비\s*75%/ })
   fireEvent.click(food)
   expect(document.getElementById('share-detail')).not.toBeNull()
   fireEvent.click(food)
-  expect(document.getElementById('share-detail')).toBeNull()
+  expect(food.getAttribute('aria-expanded')).toBe('false')
+  expect(document.querySelector('.share-detail-wrap.closing')).not.toBeNull()
+  await waitFor(() => expect(document.getElementById('share-detail')).toBeNull())
+  // 접히는 중에 다시 누르면 다시 펼친다
+  fireEvent.click(food)
+  fireEvent.click(food)
+  fireEvent.click(food)
+  expect(food.getAttribute('aria-expanded')).toBe('true')
+  expect(document.querySelector('.share-detail-wrap.closing')).toBeNull()
+})
+
+it('지출 비율: 빼고 보기에서도 빠진 조각은 길이 0으로 남아 보기를 바꿀 때 줄고 늘며 옮겨 간다', () => {
+  render(<Share />)
+  const slice = () => document.querySelector('.donut .g-taxloan')!
+  expect(slice().getAttribute('stroke-dasharray')!.startsWith('0 ')).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: '세금·대출이자 빼고' }))
+  expect(slice().getAttribute('stroke-dasharray')!.startsWith('0 ')).toBe(true)
+  // 원형이 12시부터 차례로 그려진다: 뒤 조각일수록 늦게 시작
+  const delays = [...document.querySelectorAll<SVGElement>('.donut .slice')].map((c) => parseInt(c.style.getPropertyValue('--sd')))
+  expect(delays).toEqual([...delays].sort((a, b) => a - b))
+  expect(delays[0]).toBe(0)
 })
 
 it('항목별 지출 흐름: 이번 달 오늘까지와 지난달 같은 날까지를 견주고, 항목을 고르면 그 항목만', () => {
