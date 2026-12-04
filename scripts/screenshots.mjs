@@ -243,6 +243,10 @@ const shellShots = [
   // 통계 지출 비율(D-065): 모두 포함과 세금·대출이자 빼고 두 보기, 항목별 지출 흐름(이번 달 오늘까지와 지난달)
   ...each((w, c) => ({ name: `shell-stats-share-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.share-card' })),
   ...both(390, (w, c) => ({ name: `shell-stats-share-net-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', presses: ['세금·대출이자 빼고'], center: '.share-card' })),
+  // 이번 달 비율의 기간(D-065 보충 3): 처음은 '오늘까지', '12월 전체'는 오늘 뒤 고정지출 예정분까지
+  ...both(390, (w, c) => ({ name: `shell-stats-share-month-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', pressRoles: [/월 전체$/], center: '.share-card' })),
+  // 살펴보기(사용자 2026-12-04): 문장마다 한 줄 안으로
+  ...each((w, c) => ({ name: `shell-stats-facts-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.facts' })),
   // 항목을 누르면 안에 든 분류·큰 지출이 펼쳐진다(D-065 보충), 모두 보기는 내역 탭의 '항목: 식비'
   ...each((w, c) => ({ name: `shell-stats-share-open-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', pressRoles: [/^식비\s*\d+%/], center: '.share-detail' })),
   ...both(390, (w, c) => ({ name: `shell-stats-share-list-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', pressRoles: [/^식비\s*\d+%/, /^식비 내역 \d+건 모두 보기$/] })),

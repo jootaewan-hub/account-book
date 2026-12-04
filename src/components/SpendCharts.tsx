@@ -21,6 +21,9 @@ export function TaxLoanToggle({ exclude, onChange }: { exclude: boolean; onChang
   )
 }
 
+/** 이번 달 비율의 기간: 달 전체(오늘 뒤 고정지출 예정분까지) 또는 오늘까지 실제로 쓴 돈(D-065 보충 3) */
+export type SharePeriod = 'month' | 'today'
+
 /** 펼친 항목 안에서 보여 줄 큰 지출 수. 나머지는 내역 탭에서 */
 const TOP_TXS = 5
 
@@ -28,11 +31,18 @@ const TOP_TXS = 5
  * 지출 비율: 큰 항목마다 그 달 지출의 몇 %인지. 원형 + 이름·%·금액 목록(색만으로 구별하지 않게).
  * 항목(목록 줄이나 원형 조각)을 누르면 아래에 그 안의 분류와 큰 지출이 펼쳐지고, 내역 탭에서 그 항목만 볼 수 있다(D-065 보충)
  */
-export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup, onCategory }: {
+export function SpendShareCard({ cur, categories, m, today, upto, period, onPeriod, exclude, onExclude, onGroup, onCategory }: {
+  /** 그 달 내역. 고정지출 예정분(planned)도 들어 있다 */
   cur: Transaction[]
   categories: Category[]
   /** 보고 있는 달(제목용) */
   m: number
+  /** 오늘 YYYY-MM-DD ('오늘까지'는 이 날까지 실제로 쓴 돈) */
+  today: string
+  /** 이번 달이면 오늘 날짜(기간 단추를 보인다), 다른 달이면 undefined(달 전체만) */
+  upto?: number
+  period: SharePeriod
+  onPeriod: (p: SharePeriod) => void
   exclude: boolean
   onExclude: (v: boolean) => void
   /** 내역 탭에서 한 항목(생활비 등)의 내역만 보기 */
@@ -40,12 +50,17 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
   /** 내역 탭에서 한 분류의 내역만 보기 */
   onCategory: (id: string | null, name: string) => void
 }) {
-  const all = useMemo(() => spendShare(cur, categories, false), [cur, categories])
-  const net = useMemo(() => spendShare(cur, categories, true), [cur, categories])
+  // 이번 달의 '오늘까지'는 오늘 뒤 날짜와 고정지출 예정분을 뺀다. 지난 달은 달 전체가 곧 쓴 돈이다
+  const toDate = upto !== undefined && period === 'today'
+  const scoped = useMemo(() => (toDate ? cur.filter((t) => !t.planned && t.occurred_on <= today) : cur), [cur, toDate, today])
+  const month = useMemo(() => spendShare(cur, categories, false), [cur, categories])
+  const all = useMemo(() => spendShare(scoped, categories, false), [scoped, categories])
+  const net = useMemo(() => spendShare(scoped, categories, true), [scoped, categories])
+  const planSum = useMemo(() => cur.filter((t) => t.planned && t.type === 'expense').reduce((s, t) => s + t.amount, 0), [cur])
   // 펼친 항목. closing이면 접히는 움직임(220ms) 뒤에 내린다
   const [panel, setPanel] = useState<{ key: SpendGroupKey; closing: boolean } | null>(null)
   const sel = panel && !panel.closing ? panel.key : null
-  const detail = useMemo(() => (panel ? groupDetail(cur, categories, panel.key) : null), [cur, categories, panel])
+  const detail = useMemo(() => (panel ? groupDetail(scoped, categories, panel.key) : null), [scoped, categories, panel])
   const [hot, setHot] = useState<SpendGroupKey | null>(null)
   useEffect(() => {
     if (!panel?.closing) return
@@ -59,14 +74,22 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
   // 세금·대출이자를 펼친 채 빼고 보기로 바꾸면 펼친 것을 바로 닫는다
   const chooseExclude = (v: boolean) => { if (v && panel?.key === 'taxloan') setPanel(null); onExclude(v) }
   const lit = hot ?? sel
-  if (!all.total) return null
+  if (!month.total) return null
 
   return (
     <div className="card share-card">
       <h2 className="section-title">{m}월 지출 비율</h2>
+      {upto !== undefined && (
+        <div className="seg share-seg" role="group" aria-label="기간">
+          <button aria-pressed={period === 'month'} onClick={() => onPeriod('month')}>{m}월 전체</button>
+          <button aria-pressed={period === 'today'} onClick={() => onPeriod('today')}>오늘까지 ({upto === 1 ? '1일' : `1~${upto}일`})</button>
+        </div>
+      )}
       <TaxLoanToggle exclude={exclude} onChange={chooseExclude} />
-      <div className="share-body">
-        <Donut rows={view.rows} keys={all.rows.map((r) => r.key)} total={view.total} hot={lit} onHot={setHot} onPick={toggle} />
+      {!all.total && <p className="empty">{m}월 {upto}일까지 쓴 돈이 아직 없어요</p>}
+      {all.total > 0 && <div className="share-body">
+        {/* keys: 달 전체 항목. 기간·세금 단추를 바꿔도 조각이 남아 줄고 늘며 옮겨 간다 */}
+        <Donut rows={view.rows} keys={month.rows.map((r) => r.key)} total={view.total} hot={lit} onHot={setHot} onPick={toggle} />
         <ul className="share-list" aria-label={`${exclude ? '세금·대출이자 빼고' : '모두 포함'} 항목별 비율. 누르면 안에 든 내역`}>
           {view.rows.map((r, i) => (
             <li key={r.key} style={nth(i)} className={lit && lit !== r.key ? 'dim' : undefined} onPointerEnter={() => setHot(r.key)} onPointerLeave={() => setHot(null)}>
@@ -79,7 +102,7 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
             </li>
           ))}
         </ul>
-      </div>
+      </div>}
       {panel && panelRow && detail && (
         // key: 다른 항목을 누르면 새로 펼친다. 펼치기·접기는 높이(0fr↔1fr)와 투명도(styles.css .share-detail-wrap)
         <div key={panel.key} className={`share-detail-wrap${panel.closing ? ' closing' : ''}`}>
@@ -113,13 +136,14 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup
           </div>
         </div>
       )}
-      <p className="tx-meta share-note">
+      {all.total > 0 && <p className="tx-meta share-note">
+        {toDate ? `${m}월 1~${upto}일에 실제로 쓴 돈이에요. ` : upto !== undefined && planSum > 0 ? `오늘 뒤에 나갈 고정지출 ${won(planSum)}원도 넣었어요. ` : ''}
         {!taxLoan
-          ? `이번 달 세금·대출이자가 없어 두 보기가 같아요. 합계 ${won(all.total)}원.`
+          ? `세금·대출이자가 없어 두 보기가 같아요. 합계 ${won(all.total)}원.`
           : exclude
             ? `세금·대출이자 ${won(taxLoan.amount)}원을 빼고 ${won(net.total)}원을 100%로 봤어요. 모두 넣으면 ${won(all.total)}원이에요.`
             : `세금·대출이자 ${won(taxLoan.amount)}원(${taxLoan.pct}%)까지 넣은 ${won(all.total)}원을 100%로 봤어요. 빼면 ${won(net.total)}원이에요.`}
-      </p>
+      </p>}
     </div>
   )
 }

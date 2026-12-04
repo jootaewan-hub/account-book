@@ -70,15 +70,18 @@ it('차례: 남은 돈·달력 → 고른 날(내역 → 일정 줄·넣기 칸)
 const NONE = { onSelect: () => {}, onJump: () => {}, onEdit: () => {} }
 const trip: CalEvent = { ...ev('t', '가족 여행', '2026-11-07', null), end_on: '2026-11-09', priority: 'must', effect: 'fill' }
 
-it('기간 일정은 기간 안의 날마다 칸에 보이고(첫날·가운데·마지막 날 모양), 읽기 이름에 중요도와 기간을 적는다', () => {
+it('기간 일정은 기간 안의 날마다 띠 조각으로 이어지고, 이름은 그 주 첫 칸에 한 번만 띠 길이로 적힌다(D-066). 읽기 이름에 중요도와 기간', () => {
   render(<CalendarView ym="2026-11" today="2026-11-02" sel="2026-11-08" cur={[]} prev={[]} lookup={makeLookup('u1', [], [], [])}
     annivs={[]} events={[trip]} onPlan={() => {}} {...NONE} />)
   const cls = (d: number) => [...screen.getByRole('button', { name: new RegExp(`^11월 ${d}일`) }).querySelectorAll('.cal-lbl')].map((e) => [e.textContent, e.className])
   expect(cls(6)).toEqual([])
-  expect(cls(7)).toEqual([['가족 여행', 'cal-lbl ev s-shared p-must fx-fill r-start']])
-  // 8일은 일요일: 줄이 바뀐 첫 칸
-  expect(cls(8)).toEqual([['가족 여행', 'cal-lbl ev s-shared p-must fx-fill r-mid r-head']])
-  expect(cls(9)).toEqual([['가족 여행', 'cal-lbl ev s-shared p-must fx-fill r-end']])
+  expect(cls(7)).toEqual([['가족 여행', 'cal-lbl ev bar s-shared p-must fx-fill r-start']])
+  // 8일은 일요일: 줄이 바뀐 첫 칸이라 이름을 다시 적고, 9일은 이름 없이 띠만
+  expect(cls(8)).toEqual([['가족 여행', 'cal-lbl ev bar s-shared p-must fx-fill r-mid r-head']])
+  expect(cls(9)).toEqual([['', 'cal-lbl ev bar s-shared p-must fx-fill r-end']])
+  // 이름 칸의 길이: 7일(토요일)은 그 줄의 마지막이라 1칸, 8일은 8~9일 2칸
+  const span = (d: number) => (screen.getByRole('button', { name: new RegExp(`^11월 ${d}일`) }).querySelector('.bar-txt') as HTMLElement | null)?.style.getPropertyValue('--n')
+  expect([span(7), span(8), span(9)]).toEqual(['1', '2', undefined])
   expect(cls(10)).toEqual([])
   expect(screen.getByRole('button', { name: /^11월 8일/ }).getAttribute('aria-label')).toContain('일정 가족 여행(꼭, 11월 7일 ~ 9일)')
   // 고른 날(가운데 날) 줄: "꼭" 글자 태그와 기간, 효과 클래스. 다가오는 칩에도 기간과 태그
@@ -96,7 +99,7 @@ it('앞 달에 시작한 기간 일정도 이번 달 날짜에 보이고, 오늘
   render(<CalendarView ym="2026-11" today="2026-11-02" sel="2026-11-02" cur={[]} prev={[]} lookup={makeLookup('u1', [], [], [])}
     annivs={[]} events={[{ ...ev('b', '출장', '2026-10-30', null, 'husband'), end_on: '2026-11-03' }]} onPlan={() => {}} onSelect={() => {}} onEdit={() => {}} onJump={onJump} />)
   expect([1, 2, 3, 4].map((d) => screen.getByRole('button', { name: new RegExp(`^11월 ${d}일`) }).querySelector('.cal-lbl')?.className))
-    .toEqual(['cal-lbl ev s-husband r-mid r-head', 'cal-lbl ev s-husband r-mid', 'cal-lbl ev s-husband r-end', undefined])
+    .toEqual(['cal-lbl ev bar s-husband r-mid r-head', 'cal-lbl ev bar s-husband r-mid', 'cal-lbl ev bar s-husband r-end', undefined])
   const chip = screen.getByRole('group', { name: '다가오는 일정·기념일' }).querySelector('.ag-main') as HTMLElement
   expect(chip.textContent).toBe('출장남편10월 30일 ~ 11월 3일하는 중')
   fireEvent.click(chip)
@@ -155,4 +158,22 @@ it('일정 넣기 칸은 스크롤로 화면 위로 지나가면 작은 "일정 
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('기간 일정은 그 주의 같은 줄에 놓여, 하루 일정이 먼저여도 띠가 내려가지 않는다. 빈 줄은 다른 이름이 한 줄로 채운다 (D-066)', () => {
+  const events = [
+    { ...ev('a', '출장', '2026-11-02', null, 'shared'), end_on: '2026-11-05' },
+    { ...ev('b', '여행', '2026-11-04', null, 'shared'), end_on: '2026-11-06' },
+    { ...ev('m', '치과', '2026-11-04', '18:00', 'shared'), priority: 'must' as const },
+    { ...ev('x', '모임', '2026-11-06', '19:00', 'shared') },
+  ]
+  render(<CalendarView ym="2026-11" today="2026-11-02" sel="2026-11-02" cur={[]} prev={[]} lookup={makeLookup('u1', [], [], [])}
+    annivs={[]} events={events} onPlan={() => {}} {...NONE} />)
+  const lbls = (d: number) => [...screen.getByRole('button', { name: new RegExp(`^11월 ${d}일`) }).querySelectorAll('.cal-lbl')].map((e) => e.className.split(' ').filter((c) => ['bar', 'gap', 'one', 'more'].includes(c)).join('+') + ':' + e.textContent)
+  // 4일: 출장(0줄)·여행(1줄) 띠가 두 줄을 차지하고 꼭 일정 치과는 +1로
+  expect(lbls(4)).toEqual(['bar:', 'bar:여행', 'more:+1'])
+  // 6일: 출장이 끝나 0줄이 비었다. 여행 띠는 1줄 그대로, 빈 0줄은 모임이 한 줄로 채운다
+  expect(lbls(6)).toEqual(['one:모임', 'bar:'])
+  // 2일: 출장 첫날, 이름은 2~5일 4칸 길이
+  expect(lbls(2)).toEqual(['bar:출장'])
 })

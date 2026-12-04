@@ -11,7 +11,7 @@ import type { Category, Household, MonthTotal, Transaction } from '../lib/types'
 import { BillCard } from './BillCard'
 import { FuelCard } from './FuelCard'
 import { Bar, StatsWait, useAppear } from './Loading'
-import { SpendFlowCard, SpendShareCard } from './SpendCharts'
+import { SpendFlowCard, SpendShareCard, type SharePeriod } from './SpendCharts'
 
 interface Props {
   household: Household
@@ -57,6 +57,9 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
   // 지출 비율·흐름에서 세금·대출이자를 뺄지(D-065). 기기에 기억해 다음에 열어도 같은 보기
   const [noTaxLoan, setNoTaxLoan] = useState(() => lsGet('stats-no-taxloan') === '1')
   const chooseNoTaxLoan = (v: boolean) => { setNoTaxLoan(v); lsSet('stats-no-taxloan', v ? '1' : '0') }
+  // 이번 달 지출 비율의 기간(D-065 보충 3): 처음은 '오늘까지', 고른 것을 기기에 기억
+  const [sharePeriod, setSharePeriod] = useState<SharePeriod>(() => (lsGet('stats-share-period') === 'month' ? 'month' : 'today'))
+  const chooseSharePeriod = (p: SharePeriod) => { setSharePeriod(p); lsSet('stats-share-period', p) }
   const appear = useAppear(loading)
 
   useEffect(() => { setSel(ym); setOpenCat(undefined) }, [ym])
@@ -136,12 +139,13 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
           <p className="plan-note">
             {future
               ? <>고정지출 예정 <b className="num">{won(planSum)}원</b>({planned.length}건)이 들어 있어요. 아직 오지 않은 달이라 지난달·작년과 비교하지 않아요.</>
-              : <>비율·분류·주별·12개월에는 오늘 뒤에 나갈 고정지출 <b className="num">{won(planSum)}원</b>도 넣었어요.</>}
+              : <>분류·주별·12개월과 비율의 "{m}월 전체"에는 오늘 뒤에 나갈 고정지출 <b className="num">{won(planSum)}원</b>도 넣었어요.</>}
           </p>
         )}
       </div>
 
-      <SpendShareCard key={`share-${ym}`} cur={cur} categories={categories} m={m} exclude={noTaxLoan} onExclude={chooseNoTaxLoan} onGroup={onGroup} onCategory={onCategory} />
+      <SpendShareCard key={`share-${ym}`} cur={cur} categories={categories} m={m} today={today} upto={upto} period={sharePeriod} onPeriod={chooseSharePeriod}
+        exclude={noTaxLoan} onExclude={chooseNoTaxLoan} onGroup={onGroup} onCategory={onCategory} />
 
       {!future && (
         <SpendFlowCard key={`flow-${ym}`} cur={cur} prev={prev} categories={categories} ym={ym} prevYm={addMonths(ym, -1)} upto={upto} exclude={noTaxLoan} />

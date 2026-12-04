@@ -121,3 +121,24 @@ export function upcomingEvents(events: CalEvent[], today: string, within = 30): 
     .filter((u) => u.days <= within)
     .sort((a, b) => a.days - b.days || Number(b.ongoing) - Number(a.ongoing) || a.e.title.localeCompare(b.e.title))
 }
+
+/**
+ * 달력 한 줄(한 주) 안에서 기간 일정이 놓일 줄(lane, 0이 맨 위)을 정한다(D-066).
+ * 먼저 시작한 것, 같으면 긴 것부터 그 기간에 비어 있는 가장 위 줄에 둔다. 한 일정은 그 주 안에서 늘 같은 줄이라
+ * 띠가 칸마다 위아래로 옮겨 다니지 않고, 이름은 그 줄의 첫 칸에 한 번만 길게 적힌다.
+ */
+export function rangeLanes(events: (Ranged & { id: string })[], weekStart: string, weekEnd: string): Map<string, number> {
+  const inWeek = events
+    .filter((e) => isRange(e) && e.date <= weekEnd && eventEnd(e) >= weekStart)
+    .map((e) => ({ id: e.id, from: e.date > weekStart ? e.date : weekStart, to: eventEnd(e) < weekEnd ? eventEnd(e) : weekEnd, start: e.date, end: eventEnd(e) }))
+    .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end) || a.id.localeCompare(b.id))
+  const lanes: { from: string; to: string }[][] = []
+  const out = new Map<string, number>()
+  for (const e of inWeek) {
+    let lane = lanes.findIndex((spans) => spans.every((s) => s.to < e.from || s.from > e.to))
+    if (lane < 0) { lane = lanes.length; lanes.push([]) }
+    lanes[lane].push({ from: e.from, to: e.to })
+    out.set(e.id, lane)
+  }
+  return out
+}

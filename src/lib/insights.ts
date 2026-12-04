@@ -99,8 +99,12 @@ function byCategory(cur: Transaction[], prev: Transaction[], categories: Categor
   return [...m.values()].sort((a, b) => b.amount - a.amount)
 }
 
-const md = (date: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`
 const pct = (part: number, whole: number) => Math.round((part / whole) * 100)
+/** 살펴보기의 짧은 금액(사용자 2026-12-04 "한 줄 이내로"): 1만원 아래는 그대로, 10만원 아래는 소수 한 자리 만(5.5만), 그 위는 만 단위(41만) */
+const short = (n: number) => (n < 10_000 ? won(n) : n < 100_000 ? `${Math.round(n / 1000) / 10}만` : `${Math.round(n / 10_000).toLocaleString('ko-KR')}만`)
+/** 살펴보기의 증감률은 정수 % */
+const pctInt = (cur: number, base: number) => Math.round(pctChange(cur, base) ?? 0)
+const slash = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`
 
 /** 이번 달 살펴보기: 가장 큰 분류, 가장 큰 한 건, 월말 예상, 지난달 대비 가장 늘어난·줄어든 분류, 고정지출 비중 */
 export function monthFacts({ cur, prev, ym, today, categories }: InsightInput): Fact[] {
@@ -110,36 +114,35 @@ export function monthFacts({ cur, prev, ym, today, categories }: InsightInput): 
   const facts: Fact[] = []
 
   const top = cats[0]
-  facts.push({ key: 'top', text: `${top.name}에 가장 많이 썼어요. ${won(top.amount)}원, 전체의 ${pct(top.amount, total)}%예요.` })
+  facts.push({ key: 'top', text: `많이 쓴 분류: ${top.name} ${short(top.amount)}원 (${pct(top.amount, total)}%)` })
 
   // 가장 큰 한 건은 실제로 나간 것 중에서 고른다(고정지출 예정분 D-030은 아직 내역이 아니다)
   const biggest = cur.filter((t) => t.type === 'expense' && !t.planned && netAmount(t) > 0).sort((a, b) => netAmount(b) - netAmount(a))[0]
   if (biggest) {
     const bName = biggest.title || cats.find((c) => c.id === biggest.category_id)?.name || '이름 없음'
-    facts.push({ key: 'biggest', text: `가장 큰 지출은 ${md(biggest.occurred_on)} ${bName} ${won(netAmount(biggest))}원이에요.` })
+    facts.push({ key: 'biggest', text: `가장 큰 한 건: ${slash(biggest.occurred_on)} ${bName} ${short(netAmount(biggest))}원` })
   }
 
   const proj = projectMonth(cur, ym, today)
   if (proj) {
-    const prevTotal = sumType(prev, 'expense')
-    const vs = prevTotal > 0 ? ` 지난달(${won(prevTotal)}원)보다 ${proj.projected > prevTotal ? '많아요' : '적어요'}.` : ''
-    facts.push({ key: 'pace', text: `하루 평균 ${won(proj.perDay)}원 썼어요. 이대로면 월말에 약 ${won(proj.projected)}원이에요.${vs}` })
+    // 지난달과의 비교는 통계 첫 묶음(전월 대비)이 맡는다. 한 줄에 들어가게 여기서는 뺀다
+    facts.push({ key: 'pace', text: `하루 평균 ${short(proj.perDay)}원, 월말 예상 ${short(proj.projected)}원` })
   }
 
   if (prev.some((t) => t.type === 'expense')) {
     // 지난달에도 있던 분류만 '늘었다'고 한다. 새로 생긴 분류는 늘어난 게 아니라 새로 쓴 것
     const up = cats.filter((c) => c.prev > 0 && c.amount - c.prev >= 10_000).sort((a, b) => (b.amount - b.prev) - (a.amount - a.prev))[0]
-    if (up) facts.push({ key: 'up', text: `${up.name} 지출이 지난달보다 ${won(up.amount - up.prev)}원 늘었어요 (+${pctChange(up.amount, up.prev)}%).` })
+    if (up) facts.push({ key: 'up', text: `${up.name} 지난달보다 +${short(up.amount - up.prev)}원 (+${pctInt(up.amount, up.prev)}%)` })
     const down = cats.filter((c) => c.prev - c.amount >= 10_000).sort((a, b) => (b.prev - b.amount) - (a.prev - a.amount))[0]
-    if (down) facts.push({ key: 'down', text: `${down.name} 지출은 지난달보다 ${won(down.prev - down.amount)}원 줄었어요 (${pctChange(down.amount, down.prev)}%).` })
+    if (down) facts.push({ key: 'down', text: `${down.name} 지난달보다 -${short(down.prev - down.amount)}원 (${pctInt(down.amount, down.prev)}%)` })
   }
 
   const recurring = cur.filter((t) => t.type === 'expense' && t.recurring_id).reduce((s, t) => s + netAmount(t), 0)
   const ahead = cur.filter((t) => t.type === 'expense' && t.planned).reduce((s, t) => s + netAmount(t), 0)
   if (recurring > 0) {
     facts.push({ key: 'recurring', text: ahead > 0
-      ? `고정지출·구독이 ${won(recurring)}원(앞으로 나갈 ${won(ahead)}원 포함), 전체의 ${pct(recurring, total)}%예요.`
-      : `고정지출·구독으로 들어간 돈이 ${won(recurring)}원, 전체의 ${pct(recurring, total)}%예요.` })
+      ? `고정지출·구독 ${short(recurring)}원 (${pct(recurring, total)}%, 예정 ${short(ahead)}원 포함)`
+      : `고정지출·구독 ${short(recurring)}원 (${pct(recurring, total)}%)` })
   }
 
   return facts

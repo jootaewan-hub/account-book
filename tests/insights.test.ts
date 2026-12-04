@@ -65,13 +65,10 @@ describe('이번 달 살펴보기', () => {
     expect(keys).toEqual(['top', 'biggest', 'pace', 'up'])
     expect(facts[0].text).toContain('대출이자')
     expect(facts[0].text).toContain('75%')
-    expect(facts[1].text).toContain('3,000,000원')
-    expect(facts[1].text).toContain('10월 16일')
-    expect(facts[2].text).toContain('하루 평균 250,000원')
-    expect(facts[2].text).toContain('7,750,000원')
-    expect(facts[3].text).toContain('카페')
-    expect(facts[3].text).toContain('300,000원')
-    expect(facts[3].text).toContain('+300%')
+    expect(facts[0].text).toBe('많이 쓴 분류: 대출이자 300만원 (75%)')
+    expect(facts[1].text).toBe('가장 큰 한 건: 10/16 대출이자 300만원')
+    expect(facts[2].text).toBe('하루 평균 25만원, 월말 예상 775만원')
+    expect(facts[3].text).toBe('카페 지난달보다 +30만원 (+300%)')
   })
 
   it('지난달 기록이 없으면 늘어난 분류 문장은 없고, 지난달 월이면 월말 예상도 없다', () => {
@@ -88,9 +85,9 @@ describe('살펴보기와 고정지출 예정분 (D-030 보충)', () => {
     const phone = tx({ occurred_on: '2026-10-05', amount: 55000, title: '휴대폰', recurring_id: 'p', source: 'recurring' })
     const cur = [rent, phone, tx({ occurred_on: '2026-10-03', amount: 45000, title: '외식', category_id: 'food' })]
     const facts = Object.fromEntries(monthFacts({ ...base, cur, prev: [] }).map((f) => [f.key, f.text]))
-    expect(facts.biggest).toBe('가장 큰 지출은 10월 5일 휴대폰 55,000원이에요.')
-    expect(facts.recurring).toBe('고정지출·구독이 555,000원(앞으로 나갈 500,000원 포함), 전체의 93%예요.')
-    expect(facts.pace).toBe('하루 평균 6,250원 썼어요. 이대로면 월말에 약 193,750원이에요.')
+    expect(facts.biggest).toBe('가장 큰 한 건: 10/5 휴대폰 5.5만원')
+    expect(facts.recurring).toBe('고정지출·구독 56만원 (93%, 예정 50만원 포함)')
+    expect(facts.pace).toBe('하루 평균 6,250원, 월말 예상 19만원')
   })
 })
 

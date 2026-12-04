@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import ledgerPhoto from '../assets/monthly-ledger.webp'
-import { annivIconOf, anniversariesInMonth, dLabel, repeatLabel, upcomingAnniversaries } from '../lib/anniversaries'
+import { annivIconOf, anniversariesInMonth, daysBetween, dLabel, repeatLabel, upcomingAnniversaries } from '../lib/anniversaries'
 import { DOW, dayOf, formatDateLong, monthGrid, monthRange, parseYM } from '../lib/dates'
-import { byPriority, eventsByDate, fxClass, isRange, priorityWord, rangeLabel, rangePart, shortDate, upcomingEvents, whenLabel } from '../lib/events'
+import { addDays, byPriority, eventEnd, eventsByDate, fxClass, isRange, priorityWord, rangeLabel, rangeLanes, rangePart, shortDate, upcomingEvents, whenLabel } from '../lib/events'
 import { compact, won } from '../lib/format'
 import { HOLIDAYS } from '../lib/holidays'
 import { hasPlace, naverMapUrl, placeLabel } from '../lib/naverMap'
@@ -49,6 +49,22 @@ interface Props {
 /** 달력 칸 하나에 보일 기념일·일정 이름 수(넘치면 +N) */
 const MAX_LABELS = 2
 
+/** 달력 칸의 이름 한 줄. bar: 기간 일정의 띠 조각(span이 있으면 그 주 첫 칸이라 이름을 span칸만큼 길게), gap: 위 띠 줄을 맞추는 빈 자리, one: 한 줄로 자름 */
+interface Label { key: string; name: string; cls: string; event?: CalEvent; bar?: boolean; span?: number; one?: boolean }
+
+function CalLabel({ l }: { l: Label }) {
+  const cls = `cal-lbl ${l.cls}${l.one ? ' one' : ''}`
+  if (l.cls === 'gap') return <span className={cls} aria-hidden="true" />
+  if (l.bar) {
+    return (
+      <span className={cls} aria-hidden="true">
+        {l.span ? <span className="bar-txt" style={{ '--n': l.span } as CSSProperties}>{l.event && <EventMark e={l.event} />}{l.name}</span> : null}
+      </span>
+    )
+  }
+  return <span className={cls} aria-hidden="true">{l.event && <EventMark e={l.event} />}{l.name}</span>
+}
+
 export function CalendarView({ ym, today, sel, cur, prev, loading = false, lookup, annivs, events, onSelect, onPlan, onCapture, onQuickAdd, onJump, onEdit, notes }: Props) {
   // 고정지출 예정분(D-030)은 쓴 돈·남은 돈에 넣되(이미 정해진 지출), 칸에서는 점선 금액으로 따로 보인다
   const totals = useMemo(() => dailyTotals(cur.filter((t) => !t.planned)), [cur])
@@ -57,6 +73,16 @@ export function CalendarView({ ym, today, sel, cur, prev, loading = false, looku
   const annivByDate = useMemo(() => anniversariesInMonth(annivs, ym), [annivs, ym])
   // 기간 일정(D-054)은 기간 안의 날마다 들어간다(앞 달에 시작한 것도 이 달 날짜에)
   const evByDate = useMemo(() => { const r = monthRange(ym); return eventsByDate(events, r.start, r.end) }, [events, ym])
+  // 기간 일정의 줄(D-066): 달력 한 줄(일~토)마다 정해 띠가 위아래로 옮겨 다니지 않게 한다. 키는 그 줄 첫 칸 번호(i - i % 7)
+  const lanesByRow = useMemo(() => {
+    const grid = monthGrid(ym)
+    const out = new Map<number, Map<string, number>>()
+    for (let i = 0; i < grid.length; i += 7) {
+      const days = grid.slice(i, i + 7).filter((d): d is string => d !== null)
+      if (days.length) out.set(i, rangeLanes(events, days[0], days[days.length - 1]))
+    }
+    return out
+  }, [events, ym])
   const inc = sumType(cur, 'income')
   const exp = sumType(cur, 'expense')
   const thisMonth = today.slice(0, 7)
@@ -161,22 +187,40 @@ export function CalendarView({ ym, today, sel, cur, prev, loading = false, looku
               const an = annivByDate.get(date)
               const ev = evByDate.get(date)
               const pl = planByDate.get(date)?.expense
-              // 일정은 꼭 → 중요 → 보통 순서(두 개까지만 보여서). 중요·꼭은 효과 클래스, 기간 일정은 이웃 날과 이어지게 모서리를 편다(D-054)
-              const labels: { key: string; name: string; cls: string; event?: CalEvent }[] = [
+              // 칸의 이름 줄(D-066): 기간 일정은 그 주의 줄(lane) 자리에 띠 조각으로 놓고, 이름은 띠의 그 주 첫 칸에만 한 번 길게 적는다.
+              // 그 밖(기념일, 하루 일정은 꼭 → 중요 → 보통 순서)은 띠 사이 빈 줄을 한 줄로 채운 뒤 아래로. 두 개까지, 넘치면 +N
+              const lanes = lanesByRow.get(i - dw) ?? new Map<string, number>()
+              const rowEnd = addDays(date, 6 - dw) < monthRange(ym).end ? addDays(date, 6 - dw) : monthRange(ym).end
+              const bars: (Label | null)[] = []
+              for (const e of (ev ?? []).filter(isRange)) {
+                const part = rangePart(e, date)
+                const head = part === 'start' || dw === 0 || dayOf(date) === 1
+                const last = eventEnd(e) < rowEnd ? eventEnd(e) : rowEnd
+                bars[lanes.get(e.id) ?? bars.length] = { key: `e-${e.id}`, name: e.title, event: e, bar: true, span: head ? daysBetween(date, last) + 1 : 0,
+                  cls: ['ev', 'bar', `s-${e.scope ?? 'shared'}`, fxClass(e), `r-${part}`,
+                    // 이어지는 날 가운데 그 줄의 첫 칸(일요일·1일): 누구 띠와 이름을 여기에 다시 보인다
+                    head && part !== 'start' && 'r-head'].filter(Boolean).join(' ') }
+              }
+              const rest: Label[] = [
                 ...(an ?? []).map((a) => ({ key: `a-${a.id}`, name: a.name, cls: `an k-${annivIconOf(a)}` })),
-                ...byPriority(ev ?? []).map((e) => ({ key: `e-${e.id}`, name: e.title, event: e,
-                  cls: ['ev', `s-${e.scope ?? 'shared'}`, fxClass(e), isRange(e) && `r-${rangePart(e, date)}`,
-                    // 이어지는 날 가운데 그 줄의 첫 칸(일요일·1일): 누구 띠를 여기에만 다시 보인다
-                    isRange(e) && date !== e.date && (dw === 0 || dayOf(date) === 1) && 'r-head'].filter(Boolean).join(' ') })),
+                ...byPriority((ev ?? []).filter((e) => !isRange(e))).map((e) => ({ key: `e-${e.id}`, name: e.title, event: e,
+                  cls: ['ev', `s-${e.scope ?? 'shared'}`, fxClass(e)].filter(Boolean).join(' ') })),
               ]
+              // 띠 사이 빈 줄: 다른 이름을 한 줄로 채우고(두 줄이면 아래 띠가 밀린다), 없으면 빈 자리
+              const labels: Label[] = [...bars].map((b, lane) => {
+                if (b) return b
+                const x = rest.shift()
+                return x ? { ...x, one: true } : { key: `gap-${lane}`, name: '', cls: 'gap' }
+              })
+              labels.push(...rest)
               const cls = ['day', dw === 0 && 'sun', dw === 6 && 'sat', hol && 'hol', an && 'anniv', date === today && 'today', date === sel && 'sel'].filter(Boolean).join(' ')
               const label = `${m}월 ${dayOf(date)}일${hol ? ` ${hol}` : ''}${an ? ` ${an.map((a) => a.name).join(', ')}` : ''}${ev ? ` 일정 ${ev.map(eventReadName).join(', ')}` : ''}${t?.expense ? ` 지출 ${won(t.expense)}원` : ''}${t?.income ? ` 수입 ${won(t.income)}원` : ''}${pl ? ` 고정지출 예정 ${won(pl)}원` : ''}`
               return (
                 <button key={date} className={cls} aria-label={label} aria-pressed={date === sel} onClick={() => onSelect(date)}>
                   <span className="n num">{dayOf(date)}{an && <span aria-hidden="true" className={`anniv-mark k-${annivIconOf(an[0])}`} />}</span>
                   {/* 기념일·일정 이름(달력에서 바로 보이게). 두 개까지, 넘치면 +N. 읽기는 칸의 aria-label이 맡는다 */}
-                  {labels.slice(0, MAX_LABELS).map((l) => <span key={l.key} className={`cal-lbl ${l.cls}`} aria-hidden="true">{l.event && <EventMark e={l.event} />}{l.name}</span>)}
-                  {labels.length > MAX_LABELS && <span className="cal-lbl more num" aria-hidden="true">+{labels.length - MAX_LABELS}</span>}
+                  {labels.slice(0, MAX_LABELS).map((l) => <CalLabel key={l.key} l={l} />)}
+                  {labels.length > MAX_LABELS && <span className="cal-lbl more num" aria-hidden="true">+{labels.filter((l) => l.cls !== 'gap').length - labels.slice(0, MAX_LABELS).filter((l) => l.cls !== 'gap').length}</span>}
                   {t?.income ? <span className="amt inc num">+{compact(t.income)}</span> : null}
                   {t?.expense ? <span className="amt exp num">{compact(t.expense)}</span> : null}
                   {pl ? <span className="amt plan num">{compact(pl)}</span> : null}

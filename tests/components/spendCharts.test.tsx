@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { SpendFlowCard, SpendShareCard } from '../../src/components/SpendCharts'
+import { SpendFlowCard, SpendShareCard, type SharePeriod } from '../../src/components/SpendCharts'
 import type { Category, Transaction } from '../../src/lib/types'
 
 afterEach(cleanup)
@@ -18,9 +18,10 @@ const cur = [tx(0, 300000, '2026-12-01'), tx(1, 100000, '2026-12-02'), tx(2, 400
 const prev = [tx(0, 100000, '2026-11-01'), tx(1, 50000, '2026-11-02')]
 
 const calls: string[] = []
-function Share() {
+function Share({ rows = cur, upto }: { rows?: Transaction[]; upto?: number }) {
   const [exclude, setExclude] = useState(false)
-  return <SpendShareCard cur={cur} categories={categories} m={12} exclude={exclude} onExclude={setExclude}
+  const [period, setPeriod] = useState<SharePeriod>('today')
+  return <SpendShareCard cur={rows} categories={categories} m={12} today="2026-12-04" upto={upto} period={period} onPeriod={setPeriod} exclude={exclude} onExclude={setExclude}
     onGroup={(key, name) => calls.push(`group:${key}:${name}`)} onCategory={(id, name) => calls.push(`cat:${id}:${name}`)} />
 }
 
@@ -96,4 +97,28 @@ it('항목별 지출 흐름: 이번 달 오늘까지와 지난달 같은 날까�
 it('항목별 지출 흐름: 전체에서 세금·대출이자를 빼면 그 말이 이름에 붙는다', () => {
   render(<SpendFlowCard cur={cur} prev={prev} categories={categories} ym="2026-12" prevYm="2026-11" upto={4} exclude />)
   expect(screen.getByText(/세금·대출이자 뺀 지출 400,000원/)).toBeTruthy()
+})
+
+it('지출 비율: 이번 달은 "12월 전체"(오늘 뒤 예정분까지)와 "오늘까지(1~4일)"를 고른다', () => {
+  const rows = [...cur, { ...tx(0, 100000, '2026-12-20'), planned: { kind: 'fixed' as const, round: null } }, tx(1, 100000, '2026-12-10')]
+  render(<Share rows={rows} upto={4} />)
+  // 처음은 오늘까지: 12/10 내역과 12/20 예정분은 빠진다
+  expect(screen.getByRole('button', { name: '오늘까지 (1~4일)' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 1,000,000원')
+  expect(screen.getByText(/12월 1~4일에 실제로 쓴 돈이에요/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '12월 전체' }))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 1,200,000원')
+  expect(screen.getByText(/오늘 뒤에 나갈 고정지출 100,000원도 넣었어요/)).toBeTruthy()
+})
+
+it('지출 비율: 지난 달은 기간 단추 없이 달 전체', () => {
+  render(<Share />)
+  expect(screen.queryByRole('button', { name: /오늘까지/ })).toBeNull()
+})
+
+it('지출 비율: 오늘까지 쓴 돈이 없으면 그렇게 알린다(달 전체에는 예정분이 있어도)', () => {
+  render(<Share rows={[{ ...tx(0, 50000, '2026-12-20'), planned: { kind: 'fixed' as const, round: null } }]} upto={4} />)
+  expect(screen.getByText('12월 4일까지 쓴 돈이 아직 없어요')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '12월 전체' }))
+  expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 50,000원')
 })

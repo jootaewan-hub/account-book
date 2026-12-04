@@ -210,6 +210,16 @@ main.wrap { padding-block: 4px calc(150px + var(--record-dock-h) + env(safe-area
 .day .cal-lbl.r-end { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 /* 누구 띠는 첫날과 줄이 바뀐 첫 칸(r-head)에만: 날마다 띠가 서면 한 일정이 끊겨 보인다 */
 .day .cal-lbl.ev:is(.r-mid, .r-end):not(.r-head) { box-shadow: none; }
+/* 기간 일정 띠(D-066): 그 주의 같은 줄에 놓인 조각이 이어져 한 띠가 되고, 이름은 그 주 첫 칸의 조각에서 띠 길이(--n칸)만큼 한 번만 적힌다.
+   이름은 다음 칸들 위로 넘어가 그려지므로(z-index) 조각마다 되풀이하지 않는다. 칸 너비는 달력 너비(100cqw)의 1/7 */
+.cal { container-type: inline-size; }
+.day .cal-lbl.bar { position: relative; display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; min-height: 1.25em; }
+.day .cal-lbl.bar .bar-txt { position: absolute; z-index: 1; inset: 0 auto 0 0; pointer-events: none; width: calc(var(--n, 1) * 100cqw / 7 - 4px); box-sizing: border-box; padding: 0 4px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.day .cal-lbl.bar:is(.s-husband, .s-wife):is(.r-start, .r-head) .bar-txt { padding-left: 6px; }
+/* 띠 사이 빈 줄을 채운 다른 이름은 한 줄로(두 줄이면 아래 띠가 밀린다), 채울 것이 없으면 빈 자리 */
+.day .cal-lbl.one { -webkit-line-clamp: 1; line-clamp: 1; }
+.day .cal-lbl.gap { visibility: hidden; min-height: 1.25em; }
 .day-add { align-self: flex-start; border: 0; background: none; display: inline-flex; align-items: center; gap: 4px; padding: 8px 4px; margin-bottom: 2px; font-size: 14px; font-weight: 700; color: var(--sage-ink); }
 .day-add svg { width: 16px; height: 16px; }
 /* 고른 날의 일정 면(D-055): 그날의 기념일·일정 줄과 넣기 칸을 귀리 면 하나에 담는다. 넣기 칸(D-054)은 흰 입력칸(먹 10% 선)과 먹색 "넣기",
