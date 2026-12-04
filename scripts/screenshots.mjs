@@ -243,6 +243,9 @@ const shellShots = [
   // 통계 지출 비율(D-065): 모두 포함과 세금·대출이자 빼고 두 보기, 항목별 지출 흐름(이번 달 오늘까지와 지난달)
   ...each((w, c) => ({ name: `shell-stats-share-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.share-card' })),
   ...both(390, (w, c) => ({ name: `shell-stats-share-net-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', presses: ['세금·대출이자 빼고'], center: '.share-card' })),
+  // 항목을 누르면 안에 든 분류·큰 지출이 펼쳐진다(D-065 보충), 모두 보기는 내역 탭의 '항목: 식비'
+  ...each((w, c) => ({ name: `shell-stats-share-open-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', pressRoles: [/^식비\s*\d+%/], center: '.share-detail' })),
+  ...both(390, (w, c) => ({ name: `shell-stats-share-list-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', pressRoles: [/^식비\s*\d+%/, /^식비 내역 \d+건 모두 보기$/] })),
   ...each((w, c) => ({ name: `shell-stats-flow-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', center: '.flow-card' })),
   ...both(390, (w, c) => ({ name: `shell-stats-flow-food-${w}-${c}`, path: '/', w, c, shell: true, tab: '통계', presses: ['식비'], center: '.flow-card' })),
   // 주유소 영수증 확인 화면(설계 2026-10-21): 유종·주유량·리터당 칸과 지난 주유 대비. 가짜 응답(FUEL_RECEIPT)
@@ -559,6 +562,8 @@ try {
       }
       if (s.scroll) await page.locator(s.scroll).first().scrollIntoViewIfNeeded()
       if (s.press) await page.getByRole('button', { name: s.press, exact: true }).click()
+      // 이름이 숫자에 따라 바뀌는 단추(금액·건수)는 정규식으로 누른다
+      for (const name of s.pressRoles ?? []) await page.getByRole('button', { name }).first().click()
       for (const name of s.presses ?? []) await page.getByRole('button', { name, exact: true }).first().click()
       if (s.pressWait) await page.getByText(s.pressWait).waitFor()
       if (s.refreshFlow) {

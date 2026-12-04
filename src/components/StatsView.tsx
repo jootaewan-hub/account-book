@@ -6,7 +6,7 @@ import { categoryTrend, monthFacts, monthTips, weeklySpend } from '../lib/insigh
 import { sumType } from '../lib/ledger'
 import { lsGet, lsSet } from '../lib/localPrefs'
 import { SCOPE_LABEL, SCOPES, type Lookup } from '../lib/lookup'
-import { categoryBreakdown, monthSeries, OTHER_PLATFORM, pctChange, platformBreakdown, scopeSplit, type MonthPoint } from '../lib/stats'
+import { categoryBreakdown, monthSeries, OTHER_PLATFORM, pctChange, platformBreakdown, scopeSplit, type MonthPoint, type SpendGroupKey } from '../lib/stats'
 import type { Category, Household, MonthTotal, Transaction } from '../lib/types'
 import { BillCard } from './BillCard'
 import { FuelCard } from './FuelCard'
@@ -37,13 +37,15 @@ interface Props {
   /** 분류·플랫폼의 내역을 내역 탭에서 보기 */
   onCategory: (id: string | null, name: string) => void
   onPlatform: (name: string, kind: 'platform' | 'merchant' | 'other') => void
+  /** 지출 비율의 한 항목(생활비 등)을 내역 탭에서 보기 */
+  onGroup: (key: SpendGroupKey, name: string) => void
 }
 
 /** 줄 번호를 CSS 변수로 넘겨 막대가 위에서부터 차례로 자라게 한다(styles.css 통계 그래프의 움직임) */
 const nth = (i: number) => ({ '--i': i }) as CSSProperties
 const man = (n: number) => (n >= 10_000 ? `${Math.round(n / 10_000).toLocaleString('ko-KR')}만` : won(n))
 
-export function StatsView({ household, ym, today, cur, prev, planTotals, loading, txVersion, lookup, categories, billsVersion, onBill, onFuel, onCategory, onPlatform }: Props) {
+export function StatsView({ household, ym, today, cur, prev, planTotals, loading, txVersion, lookup, categories, billsVersion, onBill, onFuel, onCategory, onPlatform, onGroup }: Props) {
   const [totals, setTotals] = useState<MonthTotal[] | null>(null)
   const [lastYear, setLastYear] = useState<Transaction[]>([])
   // 분류 추이용 지난 넉 달 (지난달·이번 달은 이미 받은 것을 쓴다)
@@ -139,10 +141,10 @@ export function StatsView({ household, ym, today, cur, prev, planTotals, loading
         )}
       </div>
 
-      <SpendShareCard cur={cur} categories={categories} m={m} exclude={noTaxLoan} onExclude={chooseNoTaxLoan} />
+      <SpendShareCard key={`share-${ym}`} cur={cur} categories={categories} m={m} exclude={noTaxLoan} onExclude={chooseNoTaxLoan} onGroup={onGroup} onCategory={onCategory} />
 
       {!future && (
-        <SpendFlowCard key={ym} cur={cur} prev={prev} categories={categories} ym={ym} prevYm={addMonths(ym, -1)} upto={upto} exclude={noTaxLoan} />
+        <SpendFlowCard key={`flow-${ym}`} cur={cur} prev={prev} categories={categories} ym={ym} prevYm={addMonths(ym, -1)} upto={upto} exclude={noTaxLoan} />
       )}
 
       {!future && facts.length > 0 && (

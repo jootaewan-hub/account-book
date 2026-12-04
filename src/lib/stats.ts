@@ -211,3 +211,28 @@ export function dailyCumulative(txs: Transaction[], categories: Category[], ym: 
   let run = 0
   return perDay.map((v) => (run += v))
 }
+
+export interface GroupDetail {
+  /** 그 항목 안의 분류별 합계, 큰 것부터. 분류 없음은 id null */
+  cats: { id: string | null; name: string; amount: number; count: number }[]
+  /** 그 항목의 지출, 큰 것부터(같으면 최근 것부터) */
+  txs: Transaction[]
+}
+
+/** 지출 비율에서 한 항목을 펼칠 때 보이는 것(D-065 보충): 안에 든 분류와 내역. 금액은 환불을 뺀 값, 예정분도 넣는다(비율과 같은 기준) */
+export function groupDetail(cur: Transaction[], categories: Category[], key: SpendGroupKey): GroupDetail {
+  const groupOf = groupResolver(categories)
+  const names = new Map(categories.map((c) => [c.id, c.name]))
+  const txs = cur.filter((t) => t.type === 'expense' && groupOf(t) === key && netAmount(t) > 0)
+  const byCat = new Map<string | null, GroupDetail['cats'][number]>()
+  for (const t of txs) {
+    const id = t.category_id && names.has(t.category_id) ? t.category_id : null
+    const row = byCat.get(id) ?? { id, name: (id && names.get(id)) || '분류 없음', amount: 0, count: 0 }
+    row.amount += netAmount(t); row.count++
+    byCat.set(id, row)
+  }
+  return {
+    cats: [...byCat.values()].sort((a, b) => b.amount - a.amount),
+    txs: txs.sort((a, b) => netAmount(b) - netAmount(a) || b.occurred_on.localeCompare(a.occurred_on)),
+  }
+}

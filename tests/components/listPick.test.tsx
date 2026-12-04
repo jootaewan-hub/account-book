@@ -150,3 +150,18 @@ describe('여러 달 내역 찾기', () => {
     expect(load.mock.calls).toEqual(Array(2).fill(['h', '2025-03-01', '2026-02-06']))
   })
 })
+
+describe('통계 지출 비율의 항목으로 거르기 (D-065 보충)', () => {
+  it('항목(식비)으로 넘어오면 그 항목 분류의 지출만, 위에 "항목: 식비"', () => {
+    const lk = makeLookup(ME, [], [], [
+      { id: 'food', household_id: 'h', type: 'expense', name: '장보기', sort: 1, archived: false },
+      { id: 'bus', household_id: 'h', type: 'expense', name: '교통', sort: 2, archived: false },
+    ])
+    const rows = [...CUR, tx('e', '2026-10-24', '지하철', 1500, { category_id: 'bus' }), tx('f', '2026-10-23', '이름 모를 결제', 3000, { category_id: null })]
+    render(<ListView cur={rows} lookup={lk} focus={{ kind: 'group', key: 'food', name: '식비' }} onClearFocus={() => {}} onEdit={() => {}} onDeleteMany={async () => {}} />)
+    expect(screen.getByText('항목: 식비')).toBeTruthy()
+    expect(screen.getByText('서울우유 1L')).toBeTruthy()
+    expect(screen.queryByText('지하철')).toBeNull()
+    expect(screen.queryByText('이름 모를 결제')).toBeNull()
+  })
+})

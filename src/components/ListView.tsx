@@ -6,6 +6,7 @@ import { sumType } from '../lib/ledger'
 import { SCOPE_LABEL, SCOPES, type Lookup } from '../lib/lookup'
 import { storeOfTx } from '../lib/categorize'
 import { OTHER_PLATFORM, platformOfTx } from '../lib/platform'
+import { groupOfCategory, type SpendGroupKey } from '../lib/stats'
 import type { Scope, Transaction } from '../lib/types'
 import { Bar, RowsWait, useAppear } from './Loading'
 import { Plus, SearchIcon } from './Icons'
@@ -13,12 +14,13 @@ import { TxRow } from './TxRow'
 
 const DOT: Record<Scope, string> = { shared: 'var(--who-shared)', husband: 'var(--who-husband)', wife: 'var(--who-wife)', child: 'var(--who-child)' }
 
-/** 통계에서 넘어온 조건: 한 분류, 한 플랫폼, 또는 한 가게(플랫폼 없는 매장 결제)의 내역만 */
+/** 통계에서 넘어온 조건: 한 분류, 한 플랫폼, 한 가게(플랫폼 없는 매장 결제), 또는 지출 비율의 한 항목(생활비 등, D-065 보충)의 내역만 */
 export type ListFocus =
   | { kind: 'category'; id: string | null; name: string }
+  | { kind: 'group'; key: SpendGroupKey; name: string }
   | { kind: 'platform'; name: string }
   | { kind: 'merchant'; name: string }
-const FOCUS_LABEL: Record<ListFocus['kind'], string> = { category: '분류', platform: '플랫폼', merchant: '가게' }
+const FOCUS_LABEL: Record<ListFocus['kind'], string> = { category: '분류', group: '항목', platform: '플랫폼', merchant: '가게' }
 
 interface Props {
   /** 그 달 내역. 고정지출 예정분(planned, D-030)도 들어 있다 */
@@ -80,6 +82,7 @@ export function ListView({ cur, future = false, loading = false, periodSearch, l
   const inFocus = (t: Transaction) => {
     if (!focus) return true
     if (focus.kind === 'category') return t.category_id === focus.id
+    if (focus.kind === 'group') return t.type === 'expense' && groupOfCategory(t.category_id ? lookup.categoryName(t.category_id) : null) === focus.key
     const p = platformOfTx(t)
     if (focus.kind === 'merchant') return !p && storeOfTx(t) === focus.name
     // 가게 이름 없는 결제 줄: 플랫폼도 가게 이름도 모르는 내역만(통계 구매처별 지출과 같은 storeOfTx)

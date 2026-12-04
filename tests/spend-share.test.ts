@@ -1,6 +1,6 @@
 // 통계 지출 비율(원형)·항목별 지출 흐름(D-065): 큰 항목 묶기, 세금·대출이자 빼고/넣고 두 보기, 날마다 쌓인 금액
 import { describe, expect, it } from 'vitest'
-import { dailyCumulative, groupOfCategory, SPEND_GROUPS, spendShare, TAX_LOAN_CATEGORIES } from '../src/lib/stats'
+import { dailyCumulative, groupDetail, groupOfCategory, SPEND_GROUPS, spendShare, TAX_LOAN_CATEGORIES } from '../src/lib/stats'
 import type { Category, Transaction } from '../src/lib/types'
 
 const NAMES = ['식비', '장보기', '생활용품', '교통', '차량·주유', '관리비', '대출이자', '세금·수수료', '보험', '구독', '저축', '교육']
@@ -84,5 +84,19 @@ describe('날마다 쌓인 지출', () => {
   it('전체는 모든 항목, 세금·대출이자를 빼면 그만큼 낮다', () => {
     expect(dailyCumulative(txs, categories, '2026-12', 'all').slice(0, 3)).toEqual([1000, 10000, 12500])
     expect(dailyCumulative(txs, categories, '2026-12', 'all', true).slice(0, 3)).toEqual([1000, 1000, 3500])
+  })
+})
+
+describe('항목 펼치기', () => {
+  it('안에 든 분류는 큰 것부터, 내역은 큰 금액부터. 수입·다른 항목은 넣지 않는다', () => {
+    const txs = [tx('식비', 5000, 2), tx('장보기', 30000, 3), tx('장보기', 12000, 4), tx('교통', 9999, 1), { ...tx('식비', 70000), type: 'income' as const }]
+    const d = groupDetail(txs, categories, 'food')
+    expect(d.cats.map((c) => [c.name, c.amount, c.count])).toEqual([['장보기', 42000, 2], ['식비', 5000, 1]])
+    expect(d.txs.map((t) => t.amount)).toEqual([30000, 12000, 5000])
+  })
+
+  it('분류 없는 지출은 그 밖의 "분류 없음"으로', () => {
+    const d = groupDetail([tx(null, 3000)], categories, 'other')
+    expect(d.cats).toEqual([{ id: null, name: '분류 없음', amount: 3000, count: 1 }])
   })
 })

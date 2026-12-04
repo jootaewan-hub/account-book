@@ -17,9 +17,11 @@ const tx = (cat: number, amount: number, date: string): Transaction => ({
 const cur = [tx(0, 300000, '2026-12-01'), tx(1, 100000, '2026-12-02'), tx(2, 400000, '2026-12-03'), tx(3, 200000, '2026-12-03')]
 const prev = [tx(0, 100000, '2026-11-01'), tx(1, 50000, '2026-11-02')]
 
+const calls: string[] = []
 function Share() {
   const [exclude, setExclude] = useState(false)
-  return <SpendShareCard cur={cur} categories={categories} m={12} exclude={exclude} onExclude={setExclude} />
+  return <SpendShareCard cur={cur} categories={categories} m={12} exclude={exclude} onExclude={setExclude}
+    onGroup={(key, name) => calls.push(`group:${key}:${name}`)} onCategory={(id, name) => calls.push(`cat:${id}:${name}`)} />
 }
 
 it('지출 비율: 모두 포함과 세금·대출이자 빼고를 바꾸면 %와 분모가 바뀐다', () => {
@@ -34,6 +36,32 @@ it('지출 비율: 모두 포함과 세금·대출이자 빼고를 바꾸면 %�
   expect(within(list()).getByText('75%')).toBeTruthy()
   expect(within(list()).getByText('25%')).toBeTruthy()
   expect(screen.getByRole('img').getAttribute('aria-label')).toContain('합계 400,000원')
+})
+
+it('지출 비율: 항목을 누르면 안에 든 분류와 큰 지출이 펼쳐지고, 내역 탭으로 넘길 수 있다', () => {
+  calls.length = 0
+  render(<Share />)
+  const row = screen.getByRole('button', { name: /세금·대출이자\s*60%/ })
+  expect(row.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(row)
+  expect(row.getAttribute('aria-expanded')).toBe('true')
+  const panel = document.getElementById('share-detail')!
+  // 안에 든 분류: 대출이자 400,000원이 세금·수수료 200,000원보다 먼저
+  const cats = within(panel).getAllByRole('button').filter((b) => b.className === 'share-cat')
+  expect(cats.map((b) => b.textContent)).toEqual(['대출이자 1건400,000원', '세금·수수료 1건200,000원'])
+  fireEvent.click(cats[1])
+  fireEvent.click(within(panel).getByRole('button', { name: '세금·대출이자 내역 2건 모두 보기' }))
+  expect(calls).toEqual(['cat:c3:세금·수수료', 'group:taxloan:세금·대출이자'])
+
+  // 펼친 채 세금·대출이자를 빼고 보면 펼친 것이 닫힌다
+  fireEvent.click(screen.getByRole('button', { name: '세금·대출이자 빼고' }))
+  expect(document.getElementById('share-detail')).toBeNull()
+  // 같은 줄을 다시 누르면 닫힌다
+  const food = screen.getByRole('button', { name: /식비\s*75%/ })
+  fireEvent.click(food)
+  expect(document.getElementById('share-detail')).not.toBeNull()
+  fireEvent.click(food)
+  expect(document.getElementById('share-detail')).toBeNull()
 })
 
 it('항목별 지출 흐름: 이번 달 오늘까지와 지난달 같은 날까지를 견주고, 항목을 고르면 그 항목만', () => {

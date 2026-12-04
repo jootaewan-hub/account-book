@@ -686,8 +686,31 @@ select.input { padding: 9px 10px; }
 .donut .donut-k { fill: var(--ink-2); font-size: 13px; font-weight: 500; font-family: var(--font-ui); }
 .donut .donut-v { fill: var(--ink); font-size: 19px; font-weight: 700; font-family: var(--font-ui); }
 .share-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.share-list li { display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; align-items: center; padding: 4px 0; transition: opacity var(--dur-swap) var(--ease-out); }
+.share-list li { transition: opacity var(--dur-swap) var(--ease-out); }
 .share-list li.dim { opacity: .45; }
+/* 목록 줄은 누르는 단추(D-065 보충): 누르면 아래에 그 항목 안의 분류·큰 지출이 펼쳐진다. 누를 자리 44px */
+.share-row { border: 0; background: none; text-align: left; display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; align-items: center;
+  min-height: 44px; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); border-radius: var(--r-sm); color: inherit; }
+.share-row[aria-expanded="true"] { background: var(--canvas); }
+.share-row:active { transform: scale(0.98); }
+.donut .slice { cursor: pointer; }
+.share-detail { margin-top: 12px; background: var(--canvas); border-radius: var(--r-sm); padding: 12px; }
+.share-detail-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.share-detail-head b { font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
+.share-detail-head .num { font-size: 13px; color: var(--ink-2); }
+.share-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.share-cats { display: grid; }
+.share-cat { border: 0; background: none; color: inherit; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 0; font-size: 14px; border-bottom: 1px solid var(--line); }
+.share-cat:last-child { border-bottom: 0; }
+.share-cat b { font-weight: 600; }
+.share-txs { list-style: none; margin: 0; padding: 0; }
+.share-txs li { display: grid; grid-template-columns: 38px 1fr auto; gap: 8px; align-items: baseline; padding: 6px 0; font-size: 14px; }
+.share-txs .d { font-size: 12px; color: var(--ink-2); }
+.share-txs .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-txs .t .tag:where(:not(.grocery *)) { margin-left: 6px; }
+.share-txs b { font-weight: 600; }
+.share-all { width: 100%; margin-top: 10px; }
+.card .share-detail .ghost { background: var(--oat); border: 0; }
 .share-list .nm { font-size: 14px; font-weight: 500; color: var(--ink); min-width: 0; }
 .share-list .pct { font-size: 14px; font-weight: 700; color: var(--ink); text-align: right; }
 .share-list .amt { grid-column: 2 / 4; font-size: 12px; color: var(--ink-2); margin-top: -2px; }
@@ -1113,6 +1136,7 @@ input[type="search"].input { -webkit-appearance: none; appearance: none; }
   .wait-done { animation: wait-in var(--dur-sheet) linear; }
   .cat-bar i, .trend-bar i, .bt-bar i, .month-chart .b, .fuel-chart .line, .fuel-chart .dot, .table-view tbody tr { animation: none; transition: none; }
   .donut .slice, .share-list li { transition: none; }
+  .share-row:active { transform: none; }
 }
 
 /* 함께 기억할 것(D-038): 달력 화면 묶음, 기억할 것 화면, 적기 시트 */

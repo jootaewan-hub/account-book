@@ -433,7 +433,8 @@ function Ledger({ household, meta, userId, email }: {
               categories={meta.categories} billsVersion={billsVersion} onBill={() => openSmart('bill')}
               onFuel={() => openSmart('photo')}
               onCategory={(id, name) => openList({ kind: 'category', id, name })}
-              onPlatform={(name, kind) => openList({ kind: kind === 'merchant' ? 'merchant' : 'platform', name })} />
+              onPlatform={(name, kind) => openList({ kind: kind === 'merchant' ? 'merchant' : 'platform', name })}
+              onGroup={(key, name) => openList({ kind: 'group', key, name })} />
           </Screen>
         )}
         {tab === 'fixed' && (

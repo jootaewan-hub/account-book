@@ -2,7 +2,8 @@
 import { useMemo, useState, type PointerEvent } from 'react'
 import { daysInMonth, parseYM } from '../lib/dates'
 import { won } from '../lib/format'
-import { dailyCumulative, SPEND_GROUPS, spendShare, type SpendGroupKey } from '../lib/stats'
+import { dailyCumulative, groupDetail, SPEND_GROUPS, spendShare, type SpendGroupKey } from '../lib/stats'
+import { netAmount as netAmountOf } from '../lib/refunds'
 import type { Category, Transaction } from '../lib/types'
 
 const man = (n: number) => (n >= 10_000 ? `${Math.round(n / 10_000).toLocaleString('ko-KR')}만` : won(n))
@@ -18,20 +19,36 @@ export function TaxLoanToggle({ exclude, onChange }: { exclude: boolean; onChang
   )
 }
 
-/** 지출 비율: 큰 항목마다 그 달 지출의 몇 %인지. 원형 + 이름·%·금액 목록(색만으로 구별하지 않게) */
-export function SpendShareCard({ cur, categories, m, exclude, onExclude }: {
+/** 펼친 항목 안에서 보여 줄 큰 지출 수. 나머지는 내역 탭에서 */
+const TOP_TXS = 5
+
+/**
+ * 지출 비율: 큰 항목마다 그 달 지출의 몇 %인지. 원형 + 이름·%·금액 목록(색만으로 구별하지 않게).
+ * 항목(목록 줄이나 원형 조각)을 누르면 아래에 그 안의 분류와 큰 지출이 펼쳐지고, 내역 탭에서 그 항목만 볼 수 있다(D-065 보충)
+ */
+export function SpendShareCard({ cur, categories, m, exclude, onExclude, onGroup, onCategory }: {
   cur: Transaction[]
   categories: Category[]
   /** 보고 있는 달(제목용) */
   m: number
   exclude: boolean
   onExclude: (v: boolean) => void
+  /** 내역 탭에서 한 항목(생활비 등)의 내역만 보기 */
+  onGroup: (key: SpendGroupKey, name: string) => void
+  /** 내역 탭에서 한 분류의 내역만 보기 */
+  onCategory: (id: string | null, name: string) => void
 }) {
   const all = useMemo(() => spendShare(cur, categories, false), [cur, categories])
+  const [sel, setSel] = useState<SpendGroupKey | null>(null)
+  const detail = useMemo(() => (sel ? groupDetail(cur, categories, sel) : null), [cur, categories, sel])
   const net = useMemo(() => spendShare(cur, categories, true), [cur, categories])
   const [hot, setHot] = useState<SpendGroupKey | null>(null)
   const view = exclude ? net : all
   const taxLoan = all.rows.find((r) => r.key === 'taxloan')
+  // 세금·대출이자를 펼친 채 빼고 보기로 바꾸면 펼친 것을 닫는다
+  const selRow = view.rows.find((r) => r.key === sel)
+  const toggle = (k: SpendGroupKey) => setSel((v) => (v === k ? null : k))
+  const lit = hot ?? (selRow ? sel : null)
   if (!all.total) return null
 
   return (
@@ -39,18 +56,48 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude }: {
       <h2 className="section-title">{m}월 지출 비율</h2>
       <TaxLoanToggle exclude={exclude} onChange={onExclude} />
       <div className="share-body">
-        <Donut rows={view.rows} total={view.total} hot={hot} onHot={setHot} />
-        <ul className="share-list" aria-label={`${exclude ? '세금·대출이자 빼고' : '모두 포함'} 항목별 비율`}>
+        <Donut rows={view.rows} total={view.total} hot={lit} onHot={setHot} onPick={toggle} />
+        <ul className="share-list" aria-label={`${exclude ? '세금·대출이자 빼고' : '모두 포함'} 항목별 비율. 누르면 안에 든 내역`}>
           {view.rows.map((r) => (
-            <li key={r.key} className={hot && hot !== r.key ? 'dim' : undefined} onPointerEnter={() => setHot(r.key)} onPointerLeave={() => setHot(null)}>
-              <i className={`sw g-${r.key}`} aria-hidden="true" />
-              <span className="nm">{r.name}</span>
-              <b className="num pct">{r.pct}%</b>
-              <span className="num amt">{won(r.amount)}원</span>
+            <li key={r.key} className={lit && lit !== r.key ? 'dim' : undefined} onPointerEnter={() => setHot(r.key)} onPointerLeave={() => setHot(null)}>
+              <button className="share-row" aria-expanded={sel === r.key} aria-controls="share-detail" onClick={() => toggle(r.key)}>
+                <i className={`sw g-${r.key}`} aria-hidden="true" />
+                <span className="nm">{r.name}</span>
+                <b className="num pct">{r.pct}%</b>
+                <span className="num amt">{won(r.amount)}원</span>
+              </button>
             </li>
           ))}
         </ul>
       </div>
+      {selRow && detail && (
+        <div className="share-detail" id="share-detail">
+          <div className="share-detail-head">
+            <b><i className={`sw g-${selRow.key}`} aria-hidden="true" />{selRow.name}</b>
+            <span className="num">{won(selRow.amount)}원, {detail.txs.length}건</span>
+          </div>
+          <p className="share-sub">안에 든 분류</p>
+          <div className="share-cats">
+            {detail.cats.map((c) => (
+              <button key={c.id ?? 'none'} className="share-cat" onClick={() => onCategory(c.id, c.name)}>
+                <span>{c.name} <span className="muted num">{c.count}건</span></span>
+                <b className="num">{won(c.amount)}원</b>
+              </button>
+            ))}
+          </div>
+          <p className="share-sub">큰 지출{detail.txs.length > TOP_TXS ? ` ${TOP_TXS}건` : ''}</p>
+          <ul className="share-txs">
+            {detail.txs.slice(0, TOP_TXS).map((t) => (
+              <li key={t.id}>
+                <span className="d num">{Number(t.occurred_on.slice(5, 7))}/{Number(t.occurred_on.slice(8, 10))}</span>
+                <span className="t">{t.title || '이름 없음'}{t.planned && <span className="tag plan">예정</span>}</span>
+                <b className="num">{won(netAmountOf(t))}원</b>
+              </li>
+            ))}
+          </ul>
+          <button className="ghost share-all" onClick={() => onGroup(selRow.key, selRow.name)}>{selRow.name} 내역 {detail.txs.length}건 모두 보기</button>
+        </div>
+      )}
       <p className="tx-meta share-note">
         {!taxLoan
           ? `이번 달 세금·대출이자가 없어 두 보기가 같아요. 합계 ${won(all.total)}원.`
@@ -62,8 +109,8 @@ export function SpendShareCard({ cur, categories, m, exclude, onExclude }: {
   )
 }
 
-/** 원형(도넛). 조각 사이 2px 틈, 가운데에 이 보기의 합계. 조각에 손을 대면 목록의 그 줄만 진하게 */
-function Donut({ rows, total, hot, onHot }: { rows: { key: SpendGroupKey; name: string; amount: number; pct: number }[]; total: number; hot: SpendGroupKey | null; onHot: (k: SpendGroupKey | null) => void }) {
+/** 원형(도넛). 조각 사이 2px 틈, 가운데에 이 보기의 합계. 조각에 손을 대면 목록의 그 줄만 진하게, 누르면 그 항목을 펼친다 */
+function Donut({ rows, total, hot, onHot, onPick }: { rows: { key: SpendGroupKey; name: string; amount: number; pct: number }[]; total: number; hot: SpendGroupKey | null; onHot: (k: SpendGroupKey | null) => void; onPick: (k: SpendGroupKey) => void }) {
   const C = 100, R = 78, SW = 26
   const circ = 2 * Math.PI * R
   const gap = rows.length > 1 ? 2 : 0
@@ -77,7 +124,7 @@ function Donut({ rows, total, hot, onHot }: { rows: { key: SpendGroupKey; name: 
         {rows.map((r, i) => (
           <circle key={r.key} className={`slice g-${r.key}${hot && hot !== r.key ? ' dim' : ''}`} cx={C} cy={C} r={R} fill="none" strokeWidth={SW}
             strokeDasharray={`${Math.max(0, lens[i] - gap)} ${circ}`} strokeDashoffset={-starts[i]}
-            onPointerEnter={() => onHot(r.key)} onPointerLeave={() => onHot(null)}>
+            onPointerEnter={() => onHot(r.key)} onPointerLeave={() => onHot(null)} onClick={() => onPick(r.key)}>
             <title>{`${r.name} ${r.pct}%, ${won(r.amount)}원`}</title>
           </circle>
         ))}
