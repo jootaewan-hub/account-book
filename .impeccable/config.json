@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/styles.css"
+        ],
+        "createdAt": "2026-12-04T21:31:28.847Z",
+        "reason": "Claude triage: .shimmer loading-status text (v2.16.1), specified in DESIGN.md motion table line 421, neutral inks only, reduced-motion fallback to solid --ink-2 at styles.css:1163"
+      }
+    ]
+  }
+}
