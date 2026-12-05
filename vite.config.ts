@@ -1,4 +1,5 @@
-import react from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { CSP } from './src/lib/csp.ts'
@@ -20,6 +21,9 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion) },
   plugins: [
     react(),
+    // React Compiler: 빌드할 때 컴포넌트·훅에 메모이제이션을 자동으로 넣어 다시 그리기를 줄인다(babel-plugin-react-compiler 1.x).
+    // vitest.config.ts에도 같은 설정을 넣어 시험이 컴파일된 코드를 돈다.
+    babel({ presets: [reactCompilerPreset()] }),
     {
       // 설정 '앱' 카드의 업데이트 확인이 캐시 없이 읽는 최신 버전(src/lib/appUpdate.ts). __APP_VERSION__과 같은 값이다.
       // json은 아래 globPatterns에 없어 서비스 워커가 미리 받지 않는다(늘 서버에서 읽는다). 개발 서버도 같은 값을 준다(화면 캡처용).

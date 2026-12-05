@@ -22,6 +22,12 @@ export const KIND_LABEL: Record<ReleaseKind, string> = { major: '큰 업데이�
 /** 최신이 맨 앞 */
 export const RELEASES: Release[] = [
   {
+    version: '2.41.1', date: '2026-12-05', kind: 'fix', title: '화면을 덜 다시 그려요',
+    items: [
+      '앱을 만들 때 React Compiler를 거치게 했어요. 바뀌지 않은 부분은 다시 그리지 않아서 탭을 옮기거나 목록을 고칠 때 더 가볍게 움직여요. 화면과 기능은 그대로예요.',
+    ],
+  },
+  {
     version: '2.41.0', date: '2026-12-05', kind: 'minor', title: '미용 분류 추가, 지출 비율에 가전·가구와 미용을 따로',
     items: [
       '통계의 지출 비율과 항목별 지출 흐름에서 가전·전자와 가구·인테리어를 생활비에서 떼어 "가전·가구" 항목으로 따로 보여요. 한 번에 크게 나가는 돈이 생활비 비율을 흔들지 않아요.',
