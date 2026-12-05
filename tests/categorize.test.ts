@@ -3,7 +3,7 @@ import { normMerchant, storeOfTx, suggestCategory, suggestCategoryNames } from '
 import type { Category, TxItem } from '../src/lib/types'
 
 const NAMES = ['식비', '외식', '카페', '배달', '장보기', '주방용품', '욕실·청소', '세제·소모품', '수납·정리', '가전·전자', '가구·인테리어', '생활용품',
-  '뷰티·화장품', '의류·잡화', '쇼핑', '교통', '차량·주유', '통신', '관리비', '월세·주거', '대출이자', '보험', '세금·수수료', '구독', '의료', '건강·운동',
+  '뷰티·화장품', '미용', '의류·잡화', '쇼핑', '교통', '차량·주유', '통신', '관리비', '월세·주거', '대출이자', '보험', '세금·수수료', '구독', '의료', '건강·운동',
   '교육', '자녀', '문화', '여행·숙박', '선물·용돈', '경조사', '기타']
 const CATS: Category[] = NAMES.map((name, i) => ({ id: `c${i}`, household_id: 'h', type: 'expense', name, sort: i + 1, archived: false }))
 const pick = (text: string) => suggestCategory(text, CATS)?.name ?? null
@@ -22,6 +22,12 @@ describe('분류 제안', () => {
     expect(pick('LED 알루미늄 고용량 4구 누전차단 멀티탭')).toBe('가전·전자')
     expect(pick('(주)신세계까사')).toBe('가구·인테리어')
     expect(pick('에스트라 아토베리어365 젠틀 포밍클렌저')).toBe('뷰티·화장품')
+    expect(pick('준오헤어 헤어컷')).toBe('미용')
+    expect(pick('동네 미용실')).toBe('미용')
+    expect(pick('젤네일 아트')).toBe('미용')
+    expect(pick('피부미용 레이저토닝 10회')).toBe('미용')
+    expect(pick('올리브영 염색약')).toBe('뷰티·화장품') // 물건은 미용(서비스)이 아니라 뷰티·화장품
+    expect(pick('바른피부과')).toBe('의료')
     expect(pick('세균없는 스텐도마 (국산 포스코 스텐 도마)')).toBe('주방용품')
     expect(pick('싱크대 안전중식도 칼정리함 칼블럭 가위걸이')).toBe('주방용품') // 중식(외식) 아님
     expect(pick('독일 식기세척기세제 미니 50개입 6인용')).toBe('세제·소모품') // 일식(외식) 아님

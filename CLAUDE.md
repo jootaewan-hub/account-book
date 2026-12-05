@@ -5,7 +5,7 @@
 ## 공통
 
 - 사용자와 문서는 한국어로 쓴다.
-- 작업은 브랜치에서 한다. `main` 병합과 푸시는 사용자가 지시할 때만 한다. `main` 푸시는 곧 GitHub Pages 배포다.
+- 작업은 브랜치에서 하고, 끝나면 묻지 않고 커밋한 뒤 `main`에 병합·푸시해 배포한다(사용자 2026-12-05 "이제는 말하지 않아도 커밋하고 바로 푸시 배포하도록해"). `main` 푸시는 곧 GitHub Pages 배포다. 푸시 전에 `origin/main`을 받아 먼저 올라간 것(Codex 등)과 합치고, 시험이 통과한 것만 올린다. 공유 DB 마이그레이션은 아래 규칙대로 따로 확인을 받는다.
 - 공유 DB(Supabase `account-book`, ref `kifdfpbwiebfgvdumqjf`)에 마이그레이션을 적용하는 방법은 Supabase MCP의 `apply_migration` 하나뿐이고, 사용자 확인 뒤에만 한다. `supabase db push`는 쓰지 않는다.
 - 새 마이그레이션 파일은 `supabase/migrations/`에서 이름이 가장 늦은 파일보다 뒤 시각으로 만든다. PGlite 테스트가 이름 순서로 적용한다.
 - Edge Function 설정(`verify_jwt`)은 `supabase/config.toml`에 있다. 배포된 함수 설정과 같아야 한다.

@@ -21,6 +21,7 @@ describe('큰 항목 묶기', () => {
     expect(groupOfCategory('가전·전자')).toBe('appliance')
     expect(groupOfCategory('가구·인테리어')).toBe('appliance')
     expect(groupOfCategory('뷰티·화장품')).toBe('beauty')
+    expect(groupOfCategory('미용')).toBe('beauty')
     expect(groupOfCategory('차량·주유')).toBe('transport')
     expect(groupOfCategory('통신')).toBe('housing')
     expect(groupOfCategory('대출이자')).toBe('taxloan')
