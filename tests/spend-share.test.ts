@@ -20,6 +20,7 @@ describe('큰 항목 묶기', () => {
     expect(groupOfCategory('생활용품')).toBe('living')
     expect(groupOfCategory('가전·전자')).toBe('appliance')
     expect(groupOfCategory('가구·인테리어')).toBe('appliance')
+    expect(groupOfCategory('뷰티·화장품')).toBe('beauty')
     expect(groupOfCategory('차량·주유')).toBe('transport')
     expect(groupOfCategory('통신')).toBe('housing')
     expect(groupOfCategory('대출이자')).toBe('taxloan')
@@ -67,10 +68,10 @@ describe('지출 비율 두 보기', () => {
     expect(v.rows.map((r) => [r.key, r.amount])).toEqual([['food', 6000], ['housing', 20000]])
   })
 
-  it('가전·가구는 생활비와 따로 한 줄, 생활비 바로 뒤', () => {
-    const named = [...categories, ...['가전·전자', '가구·인테리어'].map((name, i) => ({ id: `a${i}`, household_id: 'h', type: 'expense', name, sort: 20 + i, archived: false }) as Category)]
-    const v = spendShare([tx('생활용품', 10000), { ...tx(null, 30000), category_id: 'a0' }, { ...tx(null, 60000), category_id: 'a1' }, tx('교통', 100000)], named, false)
-    expect(v.rows.map((r) => [r.key, r.name, r.amount])).toEqual([['living', '생활비', 10000], ['appliance', '가전·가구', 90000], ['transport', '교통비', 100000]])
+  it('가전·가구와 미용은 생활비와 따로 한 줄씩, 생활비 바로 뒤', () => {
+    const named = [...categories, ...['가전·전자', '가구·인테리어', '뷰티·화장품'].map((name, i) => ({ id: `a${i}`, household_id: 'h', type: 'expense', name, sort: 20 + i, archived: false }) as Category)]
+    const v = spendShare([tx('생활용품', 10000), { ...tx(null, 30000), category_id: 'a0' }, { ...tx(null, 60000), category_id: 'a1' }, { ...tx(null, 25000), category_id: 'a2' }, tx('교통', 100000)], named, false)
+    expect(v.rows.map((r) => [r.key, r.name, r.amount])).toEqual([['living', '생활비', 10000], ['appliance', '가전·가구', 90000], ['beauty', '미용', 25000], ['transport', '교통비', 100000]])
   })
 
   it('지출이 없으면 합계 0, 줄 없음', () => {

@@ -23,7 +23,7 @@
   --chart-exp: var(--sage); --chart-inc: var(--who-husband);
   /* 지출 비율·흐름의 큰 항목 색(D-065). 귀리 면(#f4f1ec) 위에서 색 구별·색약 검사를 통과한 차례(식비→구독·여가), '그 밖'은 흐린 먹.
      누구 표시(--who-*)와 겹치지 않게 따로 둔다. 3:1이 안 되는 노랑·분홍은 이름·%·금액 목록이 함께 있어 색만으로 읽지 않는다 */
-  --g-food: #c2593b; --g-living: #3f6fa8; --g-appliance: #8a5f14; --g-transport: #c9971c; --g-housing: #16958a;
+  --g-food: #c2593b; --g-living: #3f6fa8; --g-appliance: #8a5f14; --g-beauty: #8c7fdf; --g-transport: #c9971c; --g-housing: #16958a;
   --g-taxloan: #8a4f9e; --g-care: #d07a96; --g-leisure: #6f8a3a; --g-other: var(--ink-3); --g-all: var(--sage);
   --scrim: rgba(51, 49, 45, .42);
   --seg-on: #ffffff; /* 나눔 단추의 고른 칸: 먹색으로 칠하지 않고 홈(oat-deep)보다 한 단계 밝은 면(D-048) */
@@ -54,7 +54,7 @@
     --warn-bg: #3a3220; --warn-ink: #f3d58a;
     --who-shared: #357a3a; --who-child: #ab9017; --who-husband: #4284c5; --who-wife: #ca6e5d;
     /* 다크 귀리 면(#262421) 위에서 따로 검사한 단계 */
-    --g-food: #d4694d; --g-living: #5089d6; --g-appliance: #7e5d07; --g-transport: #b8890f; --g-housing: #1a9e8f;
+    --g-food: #d4694d; --g-living: #5089d6; --g-appliance: #7e5d07; --g-beauty: #a08ae8; --g-transport: #b8890f; --g-housing: #1a9e8f;
     --g-taxloan: #8f6ad0; --g-care: #e0789a; --g-leisure: #76a034;
     --scrim: rgba(0, 0, 0, .55);
     --seg-on: #45413a;
@@ -681,7 +681,7 @@ select.input { padding: 9px 10px; }
 
 /* 지출 비율(원형)과 항목별 지출 흐름(D-065). 색은 항목에 붙는다(.g-키) */
 .sw.g-food, .dot.g-food { background: var(--g-food); } .sw.g-living, .dot.g-living { background: var(--g-living); }
-.sw.g-appliance, .dot.g-appliance { background: var(--g-appliance); }
+.sw.g-appliance, .dot.g-appliance { background: var(--g-appliance); } .sw.g-beauty, .dot.g-beauty { background: var(--g-beauty); }
 .sw.g-transport, .dot.g-transport { background: var(--g-transport); } .sw.g-housing, .dot.g-housing { background: var(--g-housing); }
 .sw.g-taxloan, .dot.g-taxloan { background: var(--g-taxloan); } .sw.g-care, .dot.g-care { background: var(--g-care); }
 .sw.g-leisure, .dot.g-leisure { background: var(--g-leisure); } .sw.g-other, .dot.g-other { background: var(--g-other); }
@@ -691,7 +691,7 @@ select.input { padding: 9px 10px; }
 .donut { width: 100%; height: auto; display: block; }
 .donut .slice { transition: opacity var(--dur-swap) var(--ease-out), stroke-dasharray var(--dur-quick) var(--ease-smooth), stroke-dashoffset var(--dur-quick) var(--ease-smooth); }
 .donut .slice.dim { opacity: .3; }
-.donut .g-food { stroke: var(--g-food); } .donut .g-living { stroke: var(--g-living); } .donut .g-appliance { stroke: var(--g-appliance); } .donut .g-transport { stroke: var(--g-transport); }
+.donut .g-food { stroke: var(--g-food); } .donut .g-living { stroke: var(--g-living); } .donut .g-appliance { stroke: var(--g-appliance); } .donut .g-beauty { stroke: var(--g-beauty); } .donut .g-transport { stroke: var(--g-transport); }
 .donut .g-housing { stroke: var(--g-housing); } .donut .g-taxloan { stroke: var(--g-taxloan); } .donut .g-care { stroke: var(--g-care); }
 .donut .g-leisure { stroke: var(--g-leisure); } .donut .g-other { stroke: var(--g-other); }
 .donut .donut-k { fill: var(--ink-2); font-size: 13px; font-weight: 500; font-family: var(--font-ui); }
@@ -765,11 +765,11 @@ select.input { padding: 9px 10px; }
 .flow-chart .val { fill: var(--ink); font-size: 11px; font-weight: 700; font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
 .flow-chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .flow-chart .line.prev { stroke: var(--ink-3); opacity: .55; }
-.flow-chart .line.g-all, .flow-chart .end.g-all { stroke: var(--g-all); } .flow-chart .line.g-food { stroke: var(--g-food); } .flow-chart .line.g-living { stroke: var(--g-living); } .flow-chart .line.g-appliance { stroke: var(--g-appliance); }
+.flow-chart .line.g-all, .flow-chart .end.g-all { stroke: var(--g-all); } .flow-chart .line.g-food { stroke: var(--g-food); } .flow-chart .line.g-living { stroke: var(--g-living); } .flow-chart .line.g-appliance { stroke: var(--g-appliance); } .flow-chart .line.g-beauty { stroke: var(--g-beauty); }
 .flow-chart .line.g-transport { stroke: var(--g-transport); } .flow-chart .line.g-housing { stroke: var(--g-housing); } .flow-chart .line.g-taxloan { stroke: var(--g-taxloan); }
 .flow-chart .line.g-care { stroke: var(--g-care); } .flow-chart .line.g-leisure { stroke: var(--g-leisure); } .flow-chart .line.g-other { stroke: var(--g-other); }
 .flow-chart .end { stroke: var(--oat); stroke-width: 2; }
-.flow-chart .end.g-all { fill: var(--g-all); stroke: var(--oat); } .flow-chart .end.g-food { fill: var(--g-food); } .flow-chart .end.g-living { fill: var(--g-living); } .flow-chart .end.g-appliance { fill: var(--g-appliance); }
+.flow-chart .end.g-all { fill: var(--g-all); stroke: var(--oat); } .flow-chart .end.g-food { fill: var(--g-food); } .flow-chart .end.g-living { fill: var(--g-living); } .flow-chart .end.g-appliance { fill: var(--g-appliance); } .flow-chart .end.g-beauty { fill: var(--g-beauty); }
 .flow-chart .end.g-transport { fill: var(--g-transport); } .flow-chart .end.g-housing { fill: var(--g-housing); } .flow-chart .end.g-taxloan { fill: var(--g-taxloan); }
 .flow-chart .end.g-care { fill: var(--g-care); } .flow-chart .end.g-leisure { fill: var(--g-leisure); } .flow-chart .end.g-other { fill: var(--g-other); }
 .flow-chart .cross line { stroke: var(--ink-3); stroke-width: 1; }
