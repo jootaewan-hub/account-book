@@ -395,6 +395,10 @@ npm run screens
     - 바꾼 것: `SPEND_GROUPS`에 appliance(가전·전자·가구·인테리어, 갈색)와 beauty(미용·뷰티·화장품, 연보라)를 생활비 뒤에 더함, 분류 제안 규칙 '미용'(뷰티 뒤·의료 앞), 캡처 가짜 내역에 무선청소기·동네 미용실. 같은 브랜치에 `.impeccable/config.json`(로딩 shimmer 예외)도 커밋.
     - 되돌리기: main을 100da77(v2.40.1)로. DB의 '미용' 분류는 내역이 붙기 전이면 지우고 sort를 한 칸씩 당기면 되고, 붙은 뒤라면 그 내역의 분류를 먼저 옮긴다.
     - 이후 규칙: 작업이 끝나면 묻지 않고 main 푸시 배포(CLAUDE.md 공통 둘째 줄).
+58. React Compiler(v2.41.1, 버그 수정 자리, 화면·기능 변화 없음) 운영 반영(2026-12-05 21:25~21:30 KST, 사용자 "meta 오픈소스 … 1 설치"): 브랜치 `feat/react-compiler`(115db3c) → main fast-forward(75afb79 → 115db3c)·푸시, Pages 배포(테스트 포함) 성공(run 47519743977), 운영 첫 묶음에 2.41.1·`react.memo_cache_sentinel` 82곳. DB·함수 변경 없음.
+    - 바꾼 것: devDependencies에 `babel-plugin-react-compiler` 1.0, `@rolldown/plugin-babel` 0.2.4(plugin-react 6.1.2의 피어 범위 `^0.1.7 || ^0.2.0`, 0.3은 범위 밖), `@babel/core`. `vite.config.ts`와 `vitest.config.ts`에 `babel({ presets: [reactCompilerPreset()] })` — 시험도 컴파일된 코드로 돈다.
+    - 확인: healthcheck 165/165 컴포넌트 컴파일, 시험 2214 통과, 화면 캡처 522장 + 컴파일러 끈 390 라이트 176장 픽셀 비교(새 버전 알림·시각 외 차이 없음). `shell-cal-anniv-row`·`shell-calendar-tasks` 6장은 컴파일러를 꺼도 똑같이 못 찍는 기존 문제(장면 정의가 지금 화면과 안 맞음).
+    - 되돌리기: main을 75afb79(v2.41.0)로, 또는 두 설정 파일에서 babel 줄만 빼면 된다.
 
 ### 사용자 할 일
 
