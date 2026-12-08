@@ -22,6 +22,13 @@ export const KIND_LABEL: Record<ReleaseKind, string> = { major: '큰 업데이�
 /** 최신이 맨 앞 */
 export const RELEASES: Release[] = [
   {
+    version: '2.42.0', date: '2026-12-08', kind: 'minor', title: '새 앱 아이콘(도자기 집 저금통)',
+    items: [
+      '홈 화면 아이콘, 브라우저 탭 아이콘, 앱을 열 때 나오는 첫 화면 마크를 도자기 집 저금통과 황동 동전 모양으로 바꿨어요.',
+      '안드로이드 원형 아이콘에서도 지붕과 동전이 잘리지 않도록 여백을 맞춘 전용 아이콘을 함께 넣었어요.',
+    ],
+  },
+  {
     version: '2.41.1', date: '2026-12-05', kind: 'fix', title: '화면을 덜 다시 그려요',
     items: [
       '앱을 만들 때 React Compiler를 거치게 했어요. 바뀌지 않은 부분은 다시 그리지 않아서 탭을 옮기거나 목록을 고칠 때 더 가볍게 움직여요. 화면과 기능은 그대로예요.',

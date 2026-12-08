@@ -604,10 +604,7 @@ select.input { padding: 9px 10px; }
 
 /* 불러오는 중 (DESIGN.md 상태). 앱을 열 때는 앱 마크·이름·상태 문장, 화면 안에서는 실제 내용 모양을 따른 자리 표시 */
 .boot { align-items: center; text-align: center; gap: 10px; min-height: 100dvh; }
-.boot-mark { width: 72px; height: 72px; margin-bottom: 6px; }
-.boot-mark .mark-bg { fill: var(--oat); }
-.boot-mark .mark-line { stroke: var(--ink); }
-.boot-mark .mark-dot { fill: var(--sage); }
+.boot-mark { width: 72px; height: 72px; margin-bottom: 6px; border-radius: var(--r-lg); border: 1px solid var(--line); display: block; object-fit: cover; }
 .boot-name { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 .boot-status { margin: 0; font-size: 14px; font-weight: 600; }
 .boot .lead { margin-top: 8px; font-weight: 700; color: var(--ink); }

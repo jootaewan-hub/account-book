@@ -7,15 +7,17 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
  *   200ms 안에 오면 자리 표시가 보이지 않게 늦게 나타나고, 보조기기에는 상태 문장 하나만 읽힌다.
  */
 
-/** 앱 마크(public/favicon.svg와 같은 그림). 색은 화면 색(밝게·어둡게)을 따른다 */
+/** 앱 마크(홈 화면 도자기 집 저금통 아이콘과 같은 그림) */
 export function AppMark({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 64 64" aria-hidden="true">
-      <rect className="mark-bg" width="64" height="64" rx="14" />
-      <rect className="mark-line" x="14" y="17" width="36" height="32" rx="6" fill="none" strokeWidth="4" />
-      <path className="mark-line" d="M14 27h36M24 12v9M40 12v9" strokeWidth="4" strokeLinecap="round" />
-      <rect className="mark-dot" x="34" y="34" width="9" height="8" rx="2" />
-    </svg>
+    <img
+      className={className}
+      src={`${import.meta.env.BASE_URL}icon-192.png`}
+      alt=""
+      aria-hidden="true"
+      width={72}
+      height={72}
+    />
   )
 }
 
