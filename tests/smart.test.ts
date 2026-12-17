@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildUserText, checkBox, checkEntries, hasItemMismatch, ResultSchema, SYSTEM_PROMPT, type Entry } from '../supabase/functions/extract-entries/extract'
 import { fitImage, imageTokens, MAX_IMAGE_TOKENS, squareBox } from '../src/lib/image'
-import { issuerOf, last4Matches, matchMethod, matchMethodDetailed, modelLabel, toDrafts } from '../src/lib/smart'
+import { canSplit, issuerOf, last4Matches, matchMethod, matchMethodDetailed, modelLabel, productTitle, toDrafts } from '../src/lib/smart'
 import type { Category, PaymentMethod, Transaction } from '../src/lib/types'
 
 const entry = (p: Partial<Entry>): Entry => ({
@@ -395,6 +395,20 @@ describe('부가세 별도 영수증', () => {
     const [k] = checkEntries({ note: null, entries: [entry({ amount: 12500, items: [row('도시락', 6000), row('우유', 5000), row('부가세', 1000, false)] })] })
     expect(k.items).toHaveLength(3)
     expect(k.items_match).toBe(false)
+  })
+
+  it('부가세 별도 영수증에서 소계를 결제 금액으로 잘못 읽었으면 부가세 줄을 빼지 않고 합계가 다르다고 알린다', () => {
+    // 부가세 3,000원이 30,000원의 1/11(2,727원)보다 커서 부가세가 든 영수증의 안내 줄일 수 없다
+    const [e] = checkEntries({ note: null, entries: [entry({ amount: 30000, items: [row('돼지고기 앞다리', 20000), row('양파 1망', 10000), row('부가세', 3000, false)] })] })
+    expect(e.items).toHaveLength(3)
+    expect(e.items_match).toBe(false)
+    expect(hasItemMismatch([e])).toBe(true)
+  })
+
+  it('저장된 품목(is_product 없음)의 부가세 줄도 상품으로 보지 않는다', () => {
+    const saved = [{ name: '돼지고기 앞다리', amount: 22000 }, { name: '부가세', amount: 3000 }]
+    expect(productTitle(saved)).toBe('돼지고기 앞다리')
+    expect(canSplit({ items: [...saved, { name: 'VAT', amount: 100 }] } as never)).toBe(false)
   })
 
   it('상품별로 나누면 부가세를 따로 한 건으로 만들지 않고 상품 금액 비율로 더한다', () => {

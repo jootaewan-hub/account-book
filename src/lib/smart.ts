@@ -224,7 +224,7 @@ const TITLE_MAX = 60
 
 /** 상품 줄(배송비·할인 제외)의 이름으로 내역 이름을 만든다. 길면 '첫 상품 외 N건' */
 export function productTitle(items: Pick<DraftItem, 'name' | 'amount' | 'is_product'>[]): string | null {
-  const names = items.filter((it) => (it.is_product ?? true) && it.amount > 0 && !/^배송비/.test(it.name)).map((it) => it.name.trim())
+  const names = items.filter(isProductLine).map((it) => it.name.trim())
   if (!names.length) return null
   const joined = names.join(', ')
   if (joined.length <= TITLE_MAX) return joined
@@ -260,9 +260,10 @@ export interface DraftContext {
 /** 부가세 줄 이름. extract.ts의 VAT_LINE과 같게 둔다 */
 const VAT_LINE = /^(부가세|부가가치세|세액|VAT)/i
 
-/** 상품 줄인가 (배송비·할인·0원 줄이 아닌가) */
+/** 상품 줄인가 (배송비·부가세·할인·0원 줄이 아닌가). 저장된 품목에는 is_product가 없어 이름으로도 가린다 */
 export function isProductLine(it: Pick<DraftItem, 'name' | 'amount' | 'is_product'>): boolean {
-  return (it.is_product ?? true) && it.amount > 0 && !/^배송비/.test(it.name.trim())
+  const name = it.name.trim()
+  return (it.is_product ?? true) && it.amount > 0 && !/^배송비/.test(name) && !VAT_LINE.test(name)
 }
 
 /** 상품이 두 개 이상이면 상품별 내역으로 나눌 수 있다 */
@@ -330,7 +331,7 @@ export function entryDrafts(e: CheckedEntry, i: number, ctx: DraftContext, split
     out = [make(`${i}`, draftTitle(e, platform), e.amount, e.category, items, null)]
   } else {
     const products = items.filter(isProductLine)
-    const isVat = (it: DraftItem) => it.amount > 0 && !isProductLine(it) && VAT_LINE.test(it.name.trim())
+    const isVat = (it: DraftItem) => it.amount > 0 && VAT_LINE.test(it.name.trim())
     const extras = items.filter((it) => it.amount > 0 && !isProductLine(it) && !isVat(it)) // 배송비 등
     const discount = items.filter((it) => it.amount < 0).reduce((s, it) => s + it.amount, 0)
     const shares = allocateDiscount(products.map((p) => p.amount), discount)

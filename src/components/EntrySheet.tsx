@@ -47,8 +47,8 @@ type RereadCandidate = { amount: number; items: EditableItem[] }
 type Reread =
   | { kind: 'preview'; candidates: RereadCandidate[]; model: string | null }
   | { kind: 'applied'; before: EditItem[]; count: number; retained: number }
-/** 용량 칸을 둘 상품 줄(할인·배송비 줄은 아님). SmartSheet의 isProductLine과 같은 기준 */
-const isProduct = (it: EditItem) => it.amount > 0 && !/^배송비/.test(it.name.trim())
+/** 용량 칸을 둘 상품 줄(할인·배송비·부가세 줄은 아님). SmartSheet의 isProductLine과 같은 기준 */
+const isProduct = (it: EditItem) => it.amount > 0 && !/^(배송비|부가세|부가가치세|세액|VAT)/i.test(it.name.trim())
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫']
 

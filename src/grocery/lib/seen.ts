@@ -182,13 +182,13 @@ export type LedgerTx = {
 /**
  * 가계부 내역 → 지난 기록. 사진으로 넣은 것은 영수증(플랫폼 없음)·주문(플랫폼 있음), 장보기 '기록'으로 넣은 것(직접 입력, 내역 이름 = 상품 줄 이름)은
  * '장보기 기록', 그 밖(직접·문자)은 '가계부 기록'.
- * 어디서: 플랫폼 → 가게 이름 칸 → 메모의 '산 곳: …' → 내역 이름(상품명과 같으면 비움). 배송비·봉투 줄과 금액 없는 줄은 뺀다
+ * 어디서: 플랫폼 → 가게 이름 칸 → 메모의 '산 곳: …' → 내역 이름(상품명과 같으면 비움). 배송비·봉투·부가세 줄과 금액 없는 줄은 뺀다
  */
 export function ledgerSeen(txs: LedgerTx[]): SeenRecord[] {
   const out: SeenRecord[] = []
   for (const t of txs) {
     for (const it of t.transaction_items ?? []) {
-      if (!(it.amount > 0) || /^(배송비|봉투|종량제|쇼핑백|비닐)/.test(it.name.trim())) continue
+      if (!(it.amount > 0) || /^(배송비|봉투|종량제|쇼핑백|비닐|부가세|부가가치세|세액|VAT)/i.test(it.name.trim())) continue
       const sameTitle = t.title.trim() === it.name.trim()
       const memoPlace = /^산 곳: (.+)$/m.exec(t.memo ?? '')?.[1].trim()
       const source: SeenSource = t.source === 'photo' ? (t.platform ? 'order' : 'receipt') : t.source === 'manual' && sameTitle ? 'list' : 'ledger'

@@ -293,11 +293,14 @@ export function fixLineTotals<T extends Item>(items: T[], total: number): { item
 /** 부가세 줄 이름. src/lib/smart.ts의 VAT_LINE과 같게 둔다(앱 번들에 zod를 넣지 않으려고 따로 둠) */
 const VAT_LINE = /^(부가세|부가가치세|세액|VAT)/i
 
-/** 부가세가 이미 든 영수증의 아래쪽 부가세 안내 줄을 품목으로 넣었으면 뺀다. 그 줄을 빼야 결제 금액과 꼭 맞을 때만 */
+/**
+ * 부가세가 이미 든 영수증의 아래쪽 부가세 안내 줄을 품목으로 넣었으면 뺀다. 그 줄을 빼야 결제 금액과 꼭 맞고,
+ * 부가세가 결제 금액의 1/11(부가세가 든 금액의 몫, 반올림 2원) 이하일 때만. 넘으면 부가세 별도 영수증의 소계를 결제 금액으로 잘못 읽은 것이라 그대로 둔다
+ */
 export function dropVatBreakdown<T extends Item>(items: T[], total: number): T[] {
   const sum = items.reduce((s, it) => s + it.amount, 0)
   if (sum === total) return items
-  const k = items.findIndex((it) => !it.is_product && VAT_LINE.test(it.name.trim()) && sum - it.amount === total)
+  const k = items.findIndex((it) => VAT_LINE.test(it.name.trim()) && it.amount <= total / 11 + 2 && sum - it.amount === total)
   return k < 0 ? items : items.filter((_, i) => i !== k)
 }
 
