@@ -73,6 +73,9 @@ export type CheckedItem = Omit<Item, 'discount'> & { discount: number }
 
 export const SYSTEM_PROMPT = `당신은 한국 가정의 가계부 입력을 돕습니다. 사용자가 붙여넣은 카드 승인 문자·카카오톡 알림톡·은행 알림, 또는 종이 영수증 사진·쇼핑/배달 주문내역 캡처·카드앱 결제 화면 캡처에서 거래 내역을 뽑아 주어진 JSON 형식으로만 답합니다.
 
+사진은 답하기 전에 영수증·화면 전체를 위에서 아래까지 끝까지 읽습니다. 가게 이름·날짜, 상품 줄과 그 아래 할인 줄, 아래쪽 합계 블록(합계·할인·에누리·과세물품가액·면세물품가액·부가세·받을금액·결제 금액·카드 승인 금액)을 모두 봅니다.
+그다음 (1) 상품 줄에 찍힌 가격이 할인 전 값인지 할인이 이미 빠진 값인지, (2) 부가세가 품목 가격에 들어 있는지 따로 더해지는지를 정하고, (3) 상품마다 (amount + discount)와 상품이 아닌 줄을 모두 더해 결제 금액과 같은지 직접 계산해 본 뒤 답합니다. 같지 않으면 할인·에누리·부가세를 두 번 넣거나 빠뜨리지 않았는지, 결제 금액을 다른 줄에서 읽지 않았는지 다시 봅니다.
+
 규칙:
 - 거래 하나당 entries 항목 하나. 문자가 여러 건이면 각각 따로 만듭니다. 같은 결제가 두 번 보이면 한 번만 넣습니다.
 - amount는 실제로 결제(또는 입금)된 총액입니다. 할인·포인트 사용 후 금액을 쓰고, "누적", "잔액", "한도", "포인트 적립" 금액은 쓰지 않습니다. 쉼표와 "원"을 뺀 정수입니다.
@@ -87,6 +90,8 @@ export const SYSTEM_PROMPT = `당신은 한국 가정의 가계부 입력을 돕
   한 상품에 딸린 할인(그 상품 줄 바로 아래나 옆의 행사할인·쿠폰할인·카드할인·에누리·"2개 구매 시 할인" 등)은 그 상품의 discount에 음수로 넣고, 따로 줄을 만들지 않습니다. 할인이 없는 상품은 discount 0입니다.
   어느 상품의 것인지 알 수 없는 할인(포인트·적립금 사용, 결제수단 청구할인, 주문 전체 쿠폰)만 음수 amount 품목(is_product false)으로 넣습니다.
   영수증 아래쪽의 "할인 합계", "총 할인 금액", "행사할인 합계" 같은 요약 줄은 이미 상품마다 넣은 할인의 합이므로 넣지 않습니다.
+  할인은 한 번만 뺍니다. 상품 줄에 정가와 할인된 가격이 함께 찍혀 있으면 amount는 정가, discount는 그 차이입니다. 상품 줄에 할인된 가격만 찍혀 있으면 amount는 그 가격, discount는 0이고, 그 할인을 다른 줄로 다시 넣지 않습니다.
+  합계 블록의 "에누리"·"할인" 줄을 넣을지는 계산으로 정합니다. 상품 금액(할인 포함)만 더해 결제 금액이 되면 그 줄은 이미 가격에 빠진 할인의 안내이므로 넣지 않고, 그 줄까지 빼야 결제 금액이 될 때만 어느 상품 것인지 모르는 할인(음수, is_product false)으로 넣습니다.
 - 상품명은 영수증·화면에 인쇄된 글자를 그대로 옮깁니다. 비슷한 다른 낱말로 바꾸거나 품목을 짐작해 쓰지 않습니다(예: "추황배"를 "주꾸미"로 쓰지 않음). 읽기 어려운 글자가 있으면 보이는 대로 적고 note에 그 줄을 적습니다.
 - 보이지 않거나 확실하지 않은 값은 지어내지 말고 null(문자열은 빈 문자열)로 둡니다.
 - platform은 주문·결제한 온라인 플랫폼입니다. 화면의 로고·앱 이름·메뉴 문구·주문번호 형식·배송 표시(로켓배송, 샛별배송, 오늘출발 등)로 판단합니다.
@@ -129,6 +134,8 @@ export function buildUserText(opts: {
   text?: string
   images?: ImageSize[]
   shop?: boolean
+  /** 다시 읽기: 처음 읽은 결과에서 합계가 안 맞은 거래 (mismatchNotes) */
+  recheck?: string[]
 }): string {
   const lines = [
     `기준일(오늘): ${opts.today}`,
@@ -143,6 +150,10 @@ export function buildUserText(opts: {
       ? '위 이미지는 사용자가 올린 쇼핑몰 주문·결제 내역 캡처입니다. 이미지마다 쇼핑몰이 다를 수 있습니다. 상품마다 사진 위치(image_box)도 넣어 주세요.'
       : '위 이미지는 사용자가 올린 영수증·주문내역·결제 화면입니다.')
     imgs.forEach((im, i) => lines.push(`이미지 ${i + 1} 크기: ${im.width}×${im.height} 픽셀`))
+  }
+  if (opts.recheck?.length) {
+    lines.push('', '다시 읽기: 처음 읽었을 때 아래 거래의 품목 합계가 결제 금액과 맞지 않았습니다.', ...opts.recheck,
+      '처음부터 끝까지 다시 읽고, 할인·에누리·부가세를 두 번 넣거나 빠뜨리지 않았는지, 결제 금액을 공급가액이나 할인 전 합계에서 읽지 않았는지 확인해 주세요. 인쇄된 값만 쓰고, 그래도 맞지 않으면 맞추려고 값을 지어내지 말고 note에 적습니다.')
   }
   return lines.join('\n')
 }
@@ -231,9 +242,24 @@ export interface CheckedEntry extends Entry {
   notes?: string[]
 }
 
-/** 품목 합계가 안 맞아 더 큰 모델로 다시 읽었을 때: 다시 읽은 결과가 비어 있지 않으면 그것을 쓴다(둘 다 안 맞아도 큰 모델이 이름을 덜 틀린다) */
+const cutOff = (e: CheckedEntry) => Boolean(e.continues_from_previous || e.continues_to_next)
+const mismatched = (entries: CheckedEntry[]) => entries.filter((e) => e.items_match === false && !cutOff(e))
+
+/** 품목 합계가 안 맞아 다시 읽었을 때: 다시 읽은 결과가 비어 있지 않고 합계가 안 맞는 거래가 늘지 않았으면 그것을 쓴다 */
 export function preferRetry(first: CheckedEntry[], second: CheckedEntry[]): CheckedEntry[] {
-  return second.length ? second : first
+  return second.length && mismatched(second).length <= mismatched(first).length ? second : first
+}
+
+/** 다시 읽기에 줄 안내: 합계가 안 맞은 거래마다 결제 금액·품목 합계·차이·상품이 아닌 줄·상품 줄 할인 합 */
+export function mismatchNotes(entries: CheckedEntry[]): string[] {
+  return mismatched(entries).map((e) => {
+    const sum = e.items.reduce((s, it) => s + it.amount, 0)
+    const extras = e.items.filter((it) => !it.is_product).map((it) => `${it.name} ${won(it.amount)}원`)
+    const discount = e.items.reduce((s, it) => s + it.discount, 0)
+    return `- ${e.merchant || '이름 없는 거래'}: 결제 금액 ${won(e.amount)}원, 품목 합계 ${won(sum)}원(차이 ${won(sum - e.amount)}원)` +
+      (discount ? `, 상품 줄에 넣은 할인 합 ${won(discount)}원` : '') +
+      (extras.length ? `, 상품이 아닌 줄: ${extras.join(', ')}` : '')
+  })
 }
 
 const MAX_FIX_LINES = 8 // 고쳐 볼 줄 수 상한 (경우의 수 3^8)
@@ -378,7 +404,7 @@ export function checkEntries(result: ExtractResult, images: ImageSize[] = [], wi
 
 /** 잘린 조각(앞·뒤 이미지로 이어지는 부분)은 품목이 덜 보여 합계가 안 맞는 게 정상이라 다시 읽지 않는다 */
 export function hasItemMismatch(entries: CheckedEntry[]): boolean {
-  return entries.some((e) => e.items_match === false && !e.continues_from_previous && !e.continues_to_next)
+  return mismatched(entries).length > 0
 }
 
 // ---------------------------------------------------------------------------

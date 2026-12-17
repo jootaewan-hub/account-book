@@ -10,8 +10,8 @@ import { oidcFederationProvider } from '@anthropic-ai/sdk/lib/credentials/oidc-f
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
 import { createClient } from '@supabase/supabase-js'
 import {
-  BILL_PROMPT, BillSchema, buildBillText, buildUserText, checkBill, checkEntries, hasItemMismatch, IMAGE_MEDIA_TYPES,
-  MAX_IMAGE_BASE64_CHARS, MAX_IMAGES, MAX_TEXT_CHARS, MAX_TOTAL_IMAGE_CHARS, preferRetry, ResultSchema, SYSTEM_PROMPT, type CheckedEntry,
+  BILL_PROMPT, BillSchema, buildBillText, buildUserText, checkBill, checkEntries, IMAGE_MEDIA_TYPES,
+  MAX_IMAGE_BASE64_CHARS, MAX_IMAGES, MAX_TEXT_CHARS, MAX_TOTAL_IMAGE_CHARS, mismatchNotes, preferRetry, ResultSchema, SYSTEM_PROMPT, type CheckedEntry,
   type ImageSize,
 } from './extract.ts'
 import { checkEvents } from './eventCheck.ts'
@@ -22,8 +22,6 @@ import { WIF } from './wif-config.ts'
 // 모델은 코드에서만 정한다 (Secrets로 바뀌지 않게)
 // 문자(카드 승인 문자·알림톡·입금 알림 붙여넣기): Sonnet 5.5(사용자 지시 2026-11-03, D-051 보충. 그 전에는 Haiku 5.5)
 const PRIMARY_MODEL = 'claude-sonnet-5-5'
-// 품목 합계가 안 맞을 때 다시 읽기. 첫 모델과 다를 때만 돈다(지금은 모든 경로가 Sonnet이라 돌지 않고, 모델을 나누면 다시 살아난다)
-const RETRY_MODEL = 'claude-sonnet-5-5'
 // 영수증 사진: Sonnet 5.5(D-051). Haiku는 긴 영수증의 상품명을 자주 틀리고(추황배→주꾸미), 상품별 할인을 한 줄로 뭉쳐도 합계 검사를 통과해 다시 읽기가 돌지 않았다
 const RECEIPT_MODEL = 'claude-sonnet-5-5'
 // 쇼핑 주문 캡처: 상품 사진 위치(픽셀 좌표)가 필요해 고해상도 이미지를 지원하는 Sonnet 5.5를 쓴다
@@ -34,7 +32,7 @@ const BILL_MODEL = 'claude-sonnet-5-5'
 const EVENT_MODEL = 'claude-haiku-5-5'
 
 // Edge Function 시간 제한(무료 요금제 150초)보다 먼저 스스로 멈춘다. 플랫폼이 끊으면 CORS 없는 응답이 가서 앱에는 원인 모를 오류로 보인다.
-// 마감은 요청 시작부터 잰다(SDK의 한 번 재시도까지 포함). 큰 모델로 다시 읽기는 남은 시간이 넉넉할 때만 한다.
+// 마감은 요청 시작부터 잰다(SDK의 한 번 재시도까지 포함). 합계가 안 맞을 때 다시 읽기는 남은 시간이 넉넉할 때만 한다.
 const DEADLINE_MS = 140_000
 const RETRY_MIN_LEFT_MS = 60_000
 
@@ -144,12 +142,12 @@ function parseInput(body: unknown): Input | string {
   return '요청 형식이 잘못됐어요.'
 }
 
-async function extract(client: Anthropic, model: string, input: Exclude<Input, { kind: 'event' }>, categories: string[], signal: AbortSignal) {
+async function extract(client: Anthropic, model: string, input: Exclude<Input, { kind: 'event' }>, categories: string[], signal: AbortSignal, recheck?: string[]) {
   const sizes: ImageSize[] = input.kind === 'image' ? input.images.map(({ width, height }) => ({ width, height })) : []
   const shop = input.kind === 'image' && input.mode === 'shop'
   const userText = buildUserText({
     kind: input.kind, today: input.today, categories, text: input.kind === 'text' ? input.text : undefined,
-    images: sizes, shop,
+    images: sizes, shop, recheck,
   })
   const content: Anthropic.ContentBlockParam[] = input.kind === 'image'
     ? [...input.images.map((im): Anthropic.ContentBlockParam => ({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })),
@@ -160,8 +158,12 @@ async function extract(client: Anthropic, model: string, input: Exclude<Input, {
     max_tokens: 12000,
     system: SYSTEM_PROMPT,
     messages: [{ role: 'user', content }],
-    // 사진(영수증·쇼핑 캡처)은 medium: 상품 줄과 그 아래 할인 줄을 짝지어 읽어야 한다. 붙여넣은 글은 low
-    output_config: { effort: input.kind === 'image' ? 'medium' : 'low', format: zodOutputFormat(ResultSchema) },
+    // 사진(영수증·쇼핑 캡처)은 high: 합계 블록까지 읽고 할인·부가세를 맞춰 보게 한다(medium에서는 영수증 세 장에 출력 1,755토큰으로 거의 따져 보지 않았다).
+    // 다시 읽기는 한 단계 더 깊게. 붙여넣은 글은 low
+    output_config: {
+      effort: input.kind === 'image' ? (recheck ? 'xhigh' : 'high') : (recheck ? 'medium' : 'low'),
+      format: zodOutputFormat(ResultSchema),
+    },
   }, { signal })
   if (res.stop_reason === 'refusal') return { refused: true as const, usage: res.usage }
   if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
@@ -272,12 +274,19 @@ Deno.serve(async (req) => {
     const categories = [...new Set((cats ?? []).map((c) => c.name as string))]
     const first = input.kind === 'image' ? (input.mode === 'shop' ? SHOP_MODEL : RECEIPT_MODEL) : PRIMARY_MODEL
     let out = await extract(client, first, input, categories, signal)
-    // 첫 모델이 RETRY_MODEL과 다를 때만: 품목 합계가 결제 금액과 안 맞으면 더 큰 모델로 한 번 더 읽는다. 둘 다 안 맞아도(원단위 절사 등) 큰 모델 결과를 쓴다.
-    // 지금은 문자·사진 모두 첫 모델이 Sonnet이라 다시 읽지 않는다(D-051 보충). 남은 시간이 짧으면 다시 읽지 않고 첫 결과를 보낸다(합계가 안 맞는다는 확인 문장은 그대로 붙는다)
-    if (!out.refused && hasItemMismatch(out.entries) && RETRY_MODEL !== first) {
+    // 품목 합계가 결제 금액과 안 맞으면 같은 모델로 한 번 더 읽는다: 어디가 얼마나 안 맞는지 알려 주고 더 깊게 따져 보게 한다.
+    // 남은 시간이 짧거나 다시 읽기가 실패·마감에 걸리면 첫 결과를 보낸다(합계가 안 맞는다는 확인 문장은 그대로 붙는다)
+    const recheck = out.refused ? [] : mismatchNotes(out.entries)
+    if (!out.refused && recheck.length) {
+      console.log('items_mismatch', recheck.join(' / '))
       if (left() >= RETRY_MIN_LEFT_MS) {
-        const second = await extract(client, RETRY_MODEL, input, categories, signal)
-        if (!second.refused && preferRetry(out.entries, second.entries) === second.entries) out = second
+        try {
+          const second = await extract(client, first, input, categories, signal, recheck)
+          if (!second.refused && preferRetry(out.entries, second.entries) === second.entries) out = second
+          console.log('recheck_done', second.refused ? 'refused' : mismatchNotes(second.entries).length, Date.now() - started)
+        } catch (e) {
+          console.error('recheck_failed', e instanceof Error ? e.message : e, Date.now() - started)
+        }
       } else {
         console.log('retry_skipped_deadline', Date.now() - started)
       }

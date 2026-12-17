@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildUserText, checkBox, checkEntries, hasItemMismatch, ResultSchema, SYSTEM_PROMPT, type Entry } from '../supabase/functions/extract-entries/extract'
+import { buildUserText, checkBox, checkEntries, hasItemMismatch, mismatchNotes, preferRetry, ResultSchema, SYSTEM_PROMPT, type Entry } from '../supabase/functions/extract-entries/extract'
 import { fitImage, imageTokens, MAX_IMAGE_TOKENS, squareBox } from '../src/lib/image'
 import { canSplit, issuerOf, last4Matches, matchMethod, matchMethodDetailed, modelLabel, productTitle, toDrafts } from '../src/lib/smart'
 import type { Category, PaymentMethod, Transaction } from '../src/lib/types'
@@ -424,5 +424,55 @@ describe('부가세 별도 영수증', () => {
     expect(SYSTEM_PROMPT).toContain('공급가')
     expect(SYSTEM_PROMPT).toContain('과세물품가액')
     expect(SYSTEM_PROMPT).toMatch(/"부가세" 줄/)
+  })
+})
+
+describe('합계가 안 맞을 때 다시 읽기', () => {
+  const row = (name: string, amount: number, is_product = true) =>
+    ({ name, is_product, pack_size: null, pack_unit: null, category: null, quantity: 1, unit_price: amount, amount, discount: 0, image_box: null })
+  // 할인된 가격이 찍힌 상품 줄 + 합계 블록의 에누리(이미 빠진 할인의 안내)를 또 넣어 할인을 두 번 뺀 경우
+  const doubled = entry({ merchant: '생활용품점', amount: 73350, items: [
+    row('상품 A', 17910), row('상품 B', 17910), row('상품 C', 17910), row('상품 D', 8910), row('상품 E', 10710), row('에누리', -8150, false),
+  ] })
+
+  it('어긋난 거래마다 결제 금액·품목 합계·차이·상품이 아닌 줄을 알려 준다', () => {
+    const entries = checkEntries({ note: null, entries: [doubled, entry({ amount: 12400 })] })
+    expect(hasItemMismatch(entries)).toBe(true)
+    expect(mismatchNotes(entries)).toEqual([
+      '- 생활용품점: 결제 금액 73,350원, 품목 합계 65,200원(차이 -8,150원), 상품이 아닌 줄: 에누리 -8,150원',
+    ])
+  })
+
+  it('상품 줄에 넣은 할인 합도 알려 주고, 잘린 조각은 뺀다', () => {
+    const folded = entry({ merchant: '', amount: 26370, items: [{ ...row('상품 A', 8550), discount: -855 }, row('상품 B', 17820)] })
+    const cut = { ...doubled, continues_to_next: true }
+    expect(mismatchNotes(checkEntries({ note: null, entries: [folded, cut] }))).toEqual([
+      '- 이름 없는 거래: 결제 금액 26,370원, 품목 합계 25,515원(차이 -855원), 상품 줄에 넣은 할인 합 -855원',
+    ])
+  })
+
+  it('다시 읽기 요청에는 안내가 들어가고, 처음 읽기에는 없다', () => {
+    const notes = mismatchNotes(checkEntries({ note: null, entries: [doubled] }))
+    const again = buildUserText({ kind: 'image', today: '2026-12-18', categories: [], images: [{ width: 1000, height: 2000 }], recheck: notes })
+    expect(again).toContain('다시 읽기')
+    expect(again).toContain(notes[0])
+    expect(again).toContain('지어내지 말고')
+    expect(buildUserText({ kind: 'image', today: '2026-12-18', categories: [], images: [{ width: 1000, height: 2000 }] })).not.toContain('다시 읽기')
+  })
+
+  it('다시 읽은 결과는 어긋난 거래가 늘지 않을 때만 쓴다', () => {
+    const bad = checkEntries({ note: null, entries: [doubled] })
+    const good = checkEntries({ note: null, entries: [{ ...doubled, items: doubled.items.slice(0, 5) }] })
+    expect(good[0].items_match).toBe(true)
+    expect(preferRetry(bad, good)).toBe(good)
+    expect(preferRetry(good, bad)).toBe(good)
+    expect(preferRetry(bad, [])).toBe(bad)
+  })
+
+  it('프롬프트: 전체를 읽고 계산해 본 뒤 답하고, 할인은 한 번만 뺀다', () => {
+    expect(SYSTEM_PROMPT).toContain('끝까지 읽습니다')
+    expect(SYSTEM_PROMPT).toContain('직접 계산해 본 뒤')
+    expect(SYSTEM_PROMPT).toContain('할인은 한 번만 뺍니다')
+    expect(SYSTEM_PROMPT).toContain('"에누리"')
   })
 })
