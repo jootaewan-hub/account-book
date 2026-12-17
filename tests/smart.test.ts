@@ -370,3 +370,45 @@ describe('영수증 상품별 할인 (D-051)', () => {
     expect(SYSTEM_PROMPT).toContain('인쇄된 글자')
   })
 })
+
+describe('부가세 별도 영수증', () => {
+  const row = (name: string, amount: number, is_product = true) =>
+    ({ name, is_product, pack_size: null, pack_unit: null, category: null, quantity: 1, unit_price: amount, amount, discount: 0, image_box: null })
+  const ctx = { today: '2026-12-17', methods: [], categories: [], existing: [], fallbackMethodId: null, fallbackScope: 'shared' as const }
+
+  it('품목(공급가) + 부가세 줄 = 결제 금액이면 합계가 맞고 다시 읽지 않는다', () => {
+    const [e] = checkEntries({ note: null, entries: [entry({ merchant: '식자재마트', amount: 33000, items: [
+      row('돼지고기 앞다리', 20000), row('양파 1망', 10000), row('부가세', 3000, false),
+    ] })] })
+    expect(e.items.map((it) => it.name)).toEqual(['돼지고기 앞다리', '양파 1망', '부가세'])
+    expect(e.items_match).toBe(true)
+    expect(hasItemMismatch([e])).toBe(false)
+  })
+
+  it('부가세가 이미 든 영수증에 아래쪽 부가세 안내 줄이 품목으로 들어오면, 빼야 맞을 때만 뺀다', () => {
+    const [e] = checkEntries({ note: null, entries: [entry({ merchant: '이마트24', amount: 11000, items: [
+      row('도시락', 6000), row('우유', 5000), row('부가세', 1000, false),
+    ] })] })
+    expect(e.items.map((it) => it.name)).toEqual(['도시락', '우유'])
+    expect(e.items_match).toBe(true)
+    // 빼도 안 맞으면 그대로 두고 합계가 다르다고 알린다
+    const [k] = checkEntries({ note: null, entries: [entry({ amount: 12500, items: [row('도시락', 6000), row('우유', 5000), row('부가세', 1000, false)] })] })
+    expect(k.items).toHaveLength(3)
+    expect(k.items_match).toBe(false)
+  })
+
+  it('상품별로 나누면 부가세를 따로 한 건으로 만들지 않고 상품 금액 비율로 더한다', () => {
+    const [e] = checkEntries({ note: null, entries: [entry({ merchant: '식자재마트', amount: 33000, items: [
+      row('돼지고기 앞다리', 20000), row('양파 1망', 10000), row('부가세', 3000, false),
+    ] })] })
+    const ds = toDrafts([e], ctx, () => true)
+    expect(ds.map((d) => [d.title, d.amount])).toEqual([['돼지고기 앞다리', 22000], ['양파 1망', 11000]])
+    expect(ds[0].memo).toBe('부가세 2,000원 나눠 더함 (원래 20,000원)')
+  })
+
+  it('지시문이 부가세 별도 영수증과 부가세가 든 영수증의 안내 줄을 구분해 말한다', () => {
+    expect(SYSTEM_PROMPT).toContain('공급가')
+    expect(SYSTEM_PROMPT).toContain('과세물품가액')
+    expect(SYSTEM_PROMPT).toMatch(/"부가세" 줄/)
+  })
+})

@@ -257,6 +257,9 @@ export interface DraftContext {
   rememberedMethod?: (merchant: string) => string | null
 }
 
+/** 부가세 줄 이름. extract.ts의 VAT_LINE과 같게 둔다 */
+const VAT_LINE = /^(부가세|부가가치세|세액|VAT)/i
+
 /** 상품 줄인가 (배송비·할인·0원 줄이 아닌가) */
 export function isProductLine(it: Pick<DraftItem, 'name' | 'amount' | 'is_product'>): boolean {
   return (it.is_product ?? true) && it.amount > 0 && !/^배송비/.test(it.name.trim())
@@ -327,12 +330,18 @@ export function entryDrafts(e: CheckedEntry, i: number, ctx: DraftContext, split
     out = [make(`${i}`, draftTitle(e, platform), e.amount, e.category, items, null)]
   } else {
     const products = items.filter(isProductLine)
-    const extras = items.filter((it) => it.amount > 0 && !isProductLine(it)) // 배송비 등
+    const isVat = (it: DraftItem) => it.amount > 0 && !isProductLine(it) && VAT_LINE.test(it.name.trim())
+    const extras = items.filter((it) => it.amount > 0 && !isProductLine(it) && !isVat(it)) // 배송비 등
     const discount = items.filter((it) => it.amount < 0).reduce((s, it) => s + it.amount, 0)
     const shares = allocateDiscount(products.map((p) => p.amount), discount)
+    // 부가세 별도 영수증의 부가세는 상품 값의 일부라 따로 한 건으로 두지 않고 상품 금액 비율로 더한다
+    const vatShares = allocateDiscount(products.map((p) => p.amount), items.filter(isVat).reduce((s, it) => s + it.amount, 0))
+    const memo = (k: number, p: DraftItem) => {
+      const parts = [shares[k] ? `할인 ${(-shares[k]).toLocaleString()}원 나눠 뺌` : '', vatShares[k] ? `부가세 ${vatShares[k].toLocaleString()}원 나눠 더함` : ''].filter(Boolean)
+      return parts.length ? `${parts.join(', ')} (원래 ${p.amount.toLocaleString()}원)` : null
+    }
     out = [
-      ...products.map((p, k) => make(`${i}-${k}`, p.name.slice(0, 60), Math.max(p.amount + shares[k], 1), p.category ?? null, [p],
-        shares[k] ? `할인 ${(-shares[k]).toLocaleString()}원 나눠 뺌 (원래 ${p.amount.toLocaleString()}원)` : null)),
+      ...products.map((p, k) => make(`${i}-${k}`, p.name.slice(0, 60), Math.max(p.amount + shares[k] + vatShares[k], 1), p.category ?? null, [p], memo(k, p))),
       ...extras.map((x, k) => make(`${i}-x${k}`, x.name.slice(0, 60), x.amount, x.category ?? null, [], null)),
     ]
   }

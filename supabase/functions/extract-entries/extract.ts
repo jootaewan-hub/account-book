@@ -111,6 +111,8 @@ export const SYSTEM_PROMPT = `당신은 한국 가정의 가계부 입력을 돕
 - 받은 이미지 안에서 영수증이 끝나지 않으면(첫 이미지 위가 잘림, 마지막 이미지 아래가 잘림) continues_from_previous·continues_to_next를 true로 합니다. 합계가 보이지 않는 부분의 amount는 그 부분 품목 금액의 합입니다.
 - 마트 영수증은 상품 줄 아래에 그 상품의 할인 줄(행사할인, 쿠폰할인, 카드할인, 에누리 등 음수)이 붙어 있을 때가 많습니다. 그 금액은 바로 위 상품의 discount입니다. 같은 상품을 두 줄로 찍고 둘째 줄을 전액 할인한 1+1은 둘째 줄의 discount가 그 줄 amount와 같습니다.
 - 영수증의 원단위 절사(끝전 버림)·끝전 할인·봉투값도 줄로 넣습니다. 절사·할인은 음수 금액이고 is_product는 false, 봉투는 상품(true)입니다. 상품마다 (amount + discount)와 이 줄들을 모두 더하면 결제 금액과 같아야 합니다.
+- 부가세 별도 영수증: 식당·식자재마트·도매·사업자 거래 영수증 중에는 품목 가격이 부가세를 뺀 값(공급가)이고, 품목 합계(공급가액·소계) 아래에 부가세(VAT·세액, 대개 10%)를 더해 최종 합계(받을금액·결제금액)가 되는 것이 있습니다. 이때 amount는 부가세를 더한 최종 결제 금액이고 공급가액·과세물품가액·소계가 아닙니다. 영수증에 인쇄된 부가세 금액을 "부가세" 줄 하나(양수 금액, is_product false)로 넣고, 품목 가격은 인쇄된 공급가 그대로 둡니다.
+  대부분의 마트·편의점·매장 영수증은 품목 가격에 부가세가 이미 들어 있고, 아래쪽의 "과세물품가액", "면세물품가액", "부가세" 줄은 결제 금액을 나눠 보여 주는 안내일 뿐입니다. 품목 금액(할인 포함)의 합이 이미 결제 금액과 같으면 이 줄들은 넣지 않습니다.
 - 주유소(주유) 영수증이면 fuel에 유종(휘발유·경유·고급휘발유·LPG 등 영수증 표기 그대로), 주유량(리터, 소수 셋째 자리까지), 리터당 단가(원)를 적습니다. 단가 × 주유량이 결제 금액과 거의 같아야 합니다. 보이지 않는 값은 null이고, 주유 영수증의 items는 빈 배열입니다. 분류 목록에 '차량·주유'가 있으면 category는 그것입니다. 주유가 아니면 fuel은 null입니다.
 - image_box는 그 상품의 사진(썸네일)이 있는 이미지 번호와 영역을 픽셀 좌표(왼쪽, 위, 오른쪽, 아래)로 넣습니다. 좌표는 각 이미지의 왼쪽 위가 (0,0)이고 크기는 사용자가 알려 준 값입니다. 상품 사진이 없거나 영수증이면 null입니다.
 - 거래 내역이 없으면 entries를 빈 배열로 하고 note에 이유를 적습니다.`
@@ -288,6 +290,17 @@ export function fixLineTotals<T extends Item>(items: T[], total: number): { item
   return { items: out, fixes }
 }
 
+/** 부가세 줄 이름. src/lib/smart.ts의 VAT_LINE과 같게 둔다(앱 번들에 zod를 넣지 않으려고 따로 둠) */
+const VAT_LINE = /^(부가세|부가가치세|세액|VAT)/i
+
+/** 부가세가 이미 든 영수증의 아래쪽 부가세 안내 줄을 품목으로 넣었으면 뺀다. 그 줄을 빼야 결제 금액과 꼭 맞을 때만 */
+export function dropVatBreakdown<T extends Item>(items: T[], total: number): T[] {
+  const sum = items.reduce((s, it) => s + it.amount, 0)
+  if (sum === total) return items
+  const k = items.findIndex((it) => !it.is_product && VAT_LINE.test(it.name.trim()) && sum - it.amount === total)
+  return k < 0 ? items : items.filter((_, i) => i !== k)
+}
+
 /** 품목 합계가 결제 금액과 맞으면 줄 금액을 믿고, 1개 가격이 줄 금액과 같게 적힌 상품은 1개 가격을 다시 계산한다 */
 function fixUnitPrices<T extends Item>(items: T[]): T[] {
   return items.map((it) => it.is_product && it.quantity > 1 && it.amount > 0 && it.unit_price === it.amount
@@ -332,7 +345,7 @@ export function checkEntries(result: ExtractResult, images: ImageSize[] = [], wi
         })
       const cut = Boolean(e.continues_from_previous || e.continues_to_next)
       // 잘린 조각은 품목이 덜 보여 합계에 맞춰 줄 금액을 고치면 우연히 틀리게 맞을 수 있다
-      const fixed = cut ? { items, fixes: [] } : fixLineTotals(items, amount)
+      const fixed = cut ? { items, fixes: [] } : fixLineTotals(dropVatBreakdown(items, amount), amount)
       const sum = fixed.items.reduce((s, it) => s + it.amount, 0)
       const date = e.date && DATE_RE.test(e.date) && !Number.isNaN(Date.parse(e.date)) ? e.date : null
       const fuel = withFuel ? checkFuel(e.fuel, amount) : { fuel: null, note: null }

@@ -53,8 +53,8 @@ export type PastLine = {
   tokens: string[]
 }
 
-/** 상품 줄인가: 금액이 있고 배송비·봉투 줄이 아닌 것(지난 기록에는 is_product가 없다) */
-const isProductName = (name: string) => !/^(배송비|봉투|종량제|쇼핑백|비닐)/.test(name.trim())
+/** 상품 줄인가: 금액이 있고 배송비·봉투·부가세 줄이 아닌 것(지난 기록에는 is_product가 없다) */
+const isProductName = (name: string) => !/^(배송비|봉투|종량제|쇼핑백|비닐|부가세|부가가치세|세액|VAT)/i.test(name.trim())
 
 /** 지난 지출 내역의 상품 줄. 최근 날짜 먼저 */
 export function pastLines(txs: Transaction[]): PastLine[] {
