@@ -124,11 +124,11 @@ describe('market-sync: 받는 범위', () => {
 })
 
 describe('market-sync: 실패', () => {
-  it('인증키 오류는 키를 가린 문구로 기록하고 207', async () => {
+  it('인증키 오류는 키를 가린 문구로 기록하고, 하나도 못 받았으니 바로 멈춰 503', async () => {
     const a = api({ error: () => ({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: `KEY ${KEY} IS_NOT_REGISTERED`, returnReasonCode: '30' } } }) })
     const { d, runs } = deps({}, a)
     const res = await handle(post(), d)
-    expect(res.status).toBe(207)
+    expect(res.status).toBe(503)
     expect(runs[0].ok).toBe(false)
     expect(runs[0].error).toContain('30 KEY *** IS_NOT_REGISTERED')
     expect(runs[0].error).not.toContain(KEY)
@@ -162,5 +162,35 @@ describe('market-sync: 실패', () => {
     }, a)
     await handle(post(), d)
     expect(runs[0].error!.split(', ').sort()).toEqual(['network_error ×6', 'save_failed ×1'])
+  })
+
+  it('처음 끝난 4개(동시에 부르는 수)가 모두 네트워크 오류면 남은 일을 미루고 503 source_down(D-068, 2026-12-19)', async () => {
+    const a = api({ throwOn: () => true })
+    const { d, urls, runs } = deps({}, a)
+    const res = await handle(post(), d)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ status: 'source_down' })
+    // 넷째 실패 전에 먼저 실패한 셋이 다음 일을 하나씩 시작했을 수 있다: 많아야 4 + 3 = 7번만 부른다
+    expect(urls.length).toBeGreaterThanOrEqual(4)
+    expect(urls.length).toBeLessThanOrEqual(7)
+    expect(runs).toEqual([{ source: 'kamis', ok: false, rows: 0, total: PER_WINDOW * 2, error: `network_error ×${urls.length}, 미룸 ${PER_WINDOW * 2 - urls.length}건` }])
+  })
+
+  it('출처가 오류 코드만 돌려줘도(12-02 "04 HTTP_ERROR") 곧 멈춘다', async () => {
+    const a = api({ error: () => ({ response: { header: { resultCode: '04', resultMsg: 'HTTP_ERROR' } } }) })
+    const { d, urls, runs } = deps({}, a)
+    expect((await handle(post(), d)).status).toBe(503)
+    expect(urls.length).toBeLessThanOrEqual(7)
+    expect(runs[0].error).toBe(`04 HTTP_ERROR ×${urls.length}, 미룸 ${PER_WINDOW * 2 - urls.length}건`)
+  })
+
+  it('하나라도 받았으면 실패가 이어져도 멈추지 않고 207', async () => {
+    let n = 0
+    const a = api({ throwOn: () => ++n > 1 })
+    const { d, urls, runs } = deps({ concurrency: 1 }, a)
+    const res = await handle(post(), d)
+    expect(res.status).toBe(207)
+    expect(urls).toHaveLength(PER_WINDOW * 2)
+    expect(runs[0]).toMatchObject({ ok: false, rows: 1, error: `network_error ×${PER_WINDOW * 2 - 1}` })
   })
 })

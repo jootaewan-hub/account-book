@@ -1,12 +1,17 @@
 name: 농수산물 시세 받기
 
-# 매일 07:10(한국 시간)과 수동 실행. Supabase Edge Function market-sync를 부른다.
+# 매일 07:10과 13:10(한국 시간), 그리고 수동 실행. Supabase Edge Function market-sync를 부른다.
 # 공공데이터포털 15156057의 전날 조사값은 그날 밤에 등록된다(10-16 값이 한국 시간 10-17 00:07 등록, docs/grocery/data-sources.md 3-1).
 # 호출 비밀번호는 없다: 함수가 20시간에 한 번만 실제로 받는다(이미 받았으면 200 {"status":"skipped"}, 30분 안 재시도는 429).
-# 207(일부만 받음)이면 31분 뒤 한 번 더 부른다(잠금 30분). 키는 Supabase 함수 비밀값에만 있고 여기에 두지 않는다.
+# 그래서 아침에 성공하면 낮 실행은 skipped로 끝난다.
+# 207(일부만 받음)이면 31분 뒤 한 번 더 부른다(잠금 30분).
+# 503(출처가 응답하지 않음, D-068)이면 31분 뒤에 다시 부르지 않는다. 아침 실행은 경고만 남기고 끝내고 낮 실행이 다시 받는다.
+#   낮 실행이나 수동 실행에서도 503이면 실패로 끝낸다. 하루 빠져도 다음 날 실행이 최근 10일을 다시 받아 채운다.
+# 키는 Supabase 함수 비밀값에만 있고 여기에 두지 않는다.
 on:
   schedule:
     - cron: '10 22 * * *'
+    - cron: '10 4 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -21,6 +26,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: 시세 받아 저장
+        env:
+          MORNING: ${{ github.event_name == 'schedule' && github.event.schedule == '10 22 * * *' }}
         run: |
           call() {
             code=$(curl -sS -m 170 -o body.json -w '%{http_code}' -X POST \
@@ -33,6 +40,10 @@ jobs:
             echo "일부만 받음: 31분 뒤 다시 부른다"
             sleep 1860
             call
+          fi
+          if [ "$code" = "503" ] && [ "$MORNING" = "true" ]; then
+            echo "::warning::시세 출처가 응답하지 않음(HTTP 503). 13:10 실행이 다시 받는다"
+            exit 0
           fi
           if [ "$code" != "200" ]; then
             echo "시세 받기 실패: HTTP $code"

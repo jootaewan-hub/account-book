@@ -14,6 +14,8 @@ const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0
 Deno.serve((req) =>
   handle(req, {
     now: () => new Date(),
+    // 다나와 자동 확인은 기본으로 끈다(D-068). 함수 비밀값 PRICE_RECHECK_DANAWA=on일 때만 읽는다
+    danawa: Deno.env.get('PRICE_RECHECK_DANAWA') === 'on',
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     recentOk: async (since) => {
       const { data, error } = await g().from('sync_runs').select('id').eq('source', 'recheck').eq('ok', true).gte('ran_at', since).limit(1)

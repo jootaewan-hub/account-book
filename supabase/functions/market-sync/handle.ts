@@ -4,7 +4,10 @@
 // 받는 범위: 최근 15일 안에 값이 있는 품목은 10일, 없으면 45일(처음 채우기). 1년 전(379~358일 전)은 값이 없을 때만.
 //   10일을 다시 받는 이유: 지난 조사일 값이 며칠 뒤에 등록되기도 한다(10-06 값이 10-13에 등록됨, data-sources 3-1).
 // 한 번에 4개까지 부르고, 시작한 지 100초가 넘으면 남은 일은 다음 실행으로 미룬다(207, 실패로 기록해 30분 뒤 다시 받을 수 있다).
-// 트래픽 초과(-10)면 바로 멈춘다. sync_runs.error는 로그인한 사용자가 읽으므로 정해진 분류와 키를 가린 짧은 문구만 남긴다.
+// 트래픽 초과(-10)면 바로 멈춘다. 처음 끝난 일 4개(동시에 부르는 수)가 하나도 성공하지 못하면 출처가 내려간 것으로 보고
+//   남은 일을 미룬 채 503 {"status":"source_down"}을 돌려준다(D-068: 2026-12-19 두 번 모두 20초 시간 초과 20건으로 100초를 다 썼고,
+//   12-02는 214건 모두 "04 HTTP_ERROR"였다). 워크플로는 31분 뒤가 아니라 낮 실행(13:10)에서 다시 받는다.
+// sync_runs.error는 로그인한 사용자가 읽으므로 정해진 분류와 키를 가린 짧은 문구만 남긴다.
 // Deno 전용 API를 쓰지 않아 Vitest에서 그대로 시험한다(진입점은 index.ts).
 import { MARKET_ITEMS, MarketApiError, marketUrl, PAGE_ROWS, parseMarket, regionsOf, type MarketItem, type MarketRow } from '../_shared/market.ts'
 import { kstDate, sanitize } from '../_shared/sync.ts'
@@ -28,7 +31,7 @@ export type MarketSyncDeps = {
   log?(event: Record<string, unknown>): void
   /** 기본 100초 */
   budgetMs?: number
-  /** 기본 4 */
+  /** 기본 4. 처음 끝난 일 이만큼이 모두 실패하면 멈춘다(출처 내려감) */
   concurrency?: number
   /** 경과 시간 재기(테스트용). 기본 Date.now */
   clock?: () => number
@@ -78,8 +81,19 @@ export async function handle(req: Request, deps: MarketSyncDeps): Promise<Respon
   let done = 0
   let deferred = 0
   let stop = false
+  let failed = 0
+  let sourceDown = false
+  const concurrency = Math.max(1, deps.concurrency ?? 4)
   const errors = new Map<string, number>()
-  const fail = (kind: string) => errors.set(kind, (errors.get(kind) ?? 0) + 1)
+  const fail = (kind: string) => {
+    errors.set(kind, (errors.get(kind) ?? 0) + 1)
+    failed++
+    // 아직 하나도 받지 못했는데 처음 끝난 일이 모두 실패: 남은 일도 같은 결과라 시간을 쓰지 않는다
+    if (done === 0 && failed >= concurrency && !stop) {
+      stop = true
+      sourceDown = true
+    }
+  }
 
   const runJob = async (job: Job) => {
     const byKey = new Map<string, MarketRow>()
@@ -118,7 +132,7 @@ export async function handle(req: Request, deps: MarketSyncDeps): Promise<Respon
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.max(1, deps.concurrency ?? 4) }, worker))
+  await Promise.all(Array.from({ length: concurrency }, worker))
 
   const errorText = errors.size || deferred
     ? sanitize(
@@ -127,7 +141,8 @@ export async function handle(req: Request, deps: MarketSyncDeps): Promise<Respon
       )
     : null
   const ok = errors.size === 0 && deferred === 0
-  deps.log?.({ jobs: jobs.length, done, deferred, saved, errors: Object.fromEntries(errors), ms: clock() - started })
+  deps.log?.({ jobs: jobs.length, done, deferred, saved, sourceDown, errors: Object.fromEntries(errors), ms: clock() - started })
   await deps.recordRun({ source: 'kamis', ok, rows: saved, total: jobs.length, error: errorText })
-  return ok ? json(200, { status: 'done' }) : json(207, { status: 'partial' })
+  if (ok) return json(200, { status: 'done' })
+  return sourceDown ? json(503, { status: 'source_down' }) : json(207, { status: 'partial' })
 }

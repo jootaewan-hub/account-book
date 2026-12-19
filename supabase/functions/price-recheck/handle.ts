@@ -2,6 +2,9 @@
 // 비밀번호 없이 부를 수 있으므로 함수가 스스로 막는다(식약처·시세·참가격과 같은 방식): 20시간 안에 성공한 실행이 있으면 받지 않고,
 // DB 잠금(id 4, 30분에 한 번)을 얻지 못하면 429. 다나와는 상품 사이에 10초를 둔다(robots Crawl-delay 10과 같은 예의).
 // 100초가 넘으면 남은 상품은 다음 실행으로 미룬다(207 → 워크플로가 31분 뒤 한 번 더 부른다). 오늘 이미 성공한 상품은 건너뛴다.
+// 다나와 자동 확인은 기본으로 끈다(D-068): 다나와가 2026-11-29부터 모든 요청을 403으로 거부해 매일 실패로 끝났다.
+//   켜면(deps.danawa, index.ts에서는 함수 비밀값 PRICE_RECHECK_DANAWA=on) 예전처럼 다나와도 읽는다. 차단을 피해 가는 코드는 두지 않는다.
+//   몰 주소 확인은 그대로 한다.
 // Deno 전용 API를 쓰지 않아 Vitest로 시험한다(진입점은 index.ts).
 import { checkDanawa, checkShops, type PriceCheckDeps } from '../_shared/priceCheck.ts'
 
@@ -22,6 +25,8 @@ export type RecheckDeps = PriceCheckDeps & {
   budgetMs?: number
   /** 다나와 상품 사이 간격, 기본 10초 */
   gapMs?: number
+  /** 다나와 상품 페이지도 읽을까. 기본 false(D-068, 다나와가 403으로 거부) */
+  danawa?: boolean
   /** 경과 시간 재기(테스트용). 기본 Date.now */
   clock?: () => number
 }
@@ -61,7 +66,7 @@ export async function handle(req: Request, deps: RecheckDeps): Promise<Response>
       continue
     }
     const at = deps.now().toISOString()
-    if (!(await deps.todayOk(product.id))) {
+    if (deps.danawa && !(await deps.todayOk(product.id))) {
       if (fetched > 0) await deps.sleep(gap)
       fetched++
       const out = await checkDanawa(product, deps, at)
