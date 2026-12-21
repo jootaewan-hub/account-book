@@ -11,8 +11,10 @@ import { FIND_DOMAINS, FIND_SYSTEM, findPrompt, searchResultUrls, type FoundShop
 import type { ShopSource } from '../_shared/shops.ts'
 import { handle, SearchError } from './handle.ts'
 
-// 검색어를 고르고 결과를 거르는 정도라 작은 일이지만, 웹 검색 지원이 문서로 확인된 Sonnet 5.5를 쓴다
-const MODEL = 'claude-sonnet-5-5'
+// 웹 검색 지원이 문서로 확인된 Sonnet 5.6, effort medium(사용자 지시 2026-12-22, D-068. 그 전에는 Sonnet 5.5 low)
+const MODEL = 'claude-sonnet-5-6'
+// 생각한 분량도 이 한도에 들어간다. 시간은 SEARCH_DEADLINE_MS가 막는다
+const MAX_TOKENS = 8_000
 const MAX_SEARCHES = 4
 // 함수 시간 제한(150초) 안에서 페이지 읽기 시간을 남긴다
 const SEARCH_DEADLINE_MS = 90_000
@@ -31,14 +33,14 @@ async function webSearch(client: Anthropic, name: string, spec: string | null): 
     for (let turn = 0; turn < 3; turn++) {
       const res = await client.messages.create({
         model: MODEL,
-        max_tokens: 2048,
+        max_tokens: MAX_TOKENS,
         system: FIND_SYSTEM,
         messages,
         tools: [{
           // 지역(user_location)은 넣지 않는다: 결과는 allowed_domains로 한국 몰에만 좁혀지고, 지원하지 않는 나라 코드는 400이다
           type: 'web_search_20250305', name: 'web_search', max_uses: MAX_SEARCHES, allowed_domains: [...FIND_DOMAINS],
         }],
-        output_config: { effort: 'low' },
+        output_config: { effort: 'medium' },
       }, { signal })
       urls.push(...searchResultUrls(res.content))
       // 검색 횟수와 토큰(비용 추정 확인용), 모은 주소 수

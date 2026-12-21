@@ -69,7 +69,7 @@ describe('price-recheck: 스스로 막기', () => {
   })
 })
 
-describe('price-recheck: 다나와 자동 확인 끄기(D-068)', () => {
+describe('price-recheck: 다나와 자동 확인 끄기(D-069)', () => {
   it('danawa를 주지 않으면 다나와를 부르지 않고 몰 주소만 읽는다', async () => {
     const { d, log } = deps({
       danawa: undefined,

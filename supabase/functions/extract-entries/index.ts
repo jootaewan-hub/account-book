@@ -20,21 +20,25 @@ import { buildEventPasteText, buildEventText, EVENT_IMAGES_MAX, EVENT_PROMPT, Ev
 import { WIF } from './wif-config.ts'
 
 // 모델은 코드에서만 정한다 (Secrets로 바뀌지 않게)
-// 문자(카드 승인 문자·알림톡·입금 알림 붙여넣기): Sonnet 5.5(사용자 지시 2026-11-03, D-051 보충. 그 전에는 Haiku 5.5)
-const PRIMARY_MODEL = 'claude-sonnet-5-5'
-// 영수증 사진: Sonnet 5.5(D-051). Haiku는 긴 영수증의 상품명을 자주 틀리고(추황배→주꾸미), 상품별 할인을 한 줄로 뭉쳐도 합계 검사를 통과해 다시 읽기가 돌지 않았다
-const RECEIPT_MODEL = 'claude-sonnet-5-5'
-// 쇼핑 주문 캡처: 상품 사진 위치(픽셀 좌표)가 필요해 고해상도 이미지를 지원하는 Sonnet 5.5를 쓴다
-const SHOP_MODEL = 'claude-sonnet-5-5'
-// 관리비 고지서: 작은 글씨의 표를 정확히 읽어야 해서 Sonnet 5.5
-const BILL_MODEL = 'claude-sonnet-5-5'
-// 일정·예약 캡처: 글자가 또렷한 화면 캡처라 Haiku 5.5
-const EVENT_MODEL = 'claude-haiku-5-5'
+// 문자(카드 승인 문자·알림톡·입금 알림 붙여넣기): Sonnet 5.6 medium(사용자 지시 2026-12-22, D-068. 그 전에는 Sonnet 5.5 low)
+const PRIMARY_MODEL = 'claude-sonnet-5-6'
+// 영수증 사진: Sonnet 5.6(사용자 지시 2026-12-22, D-068. D-051에서는 5.5). Haiku는 긴 영수증의 상품명을 자주 틀리고(추황배→주꾸미), 상품별 할인을 한 줄로 뭉쳐도 합계 검사를 통과해 다시 읽기가 돌지 않았다
+const RECEIPT_MODEL = 'claude-sonnet-5-6'
+// 쇼핑 주문 캡처: 상품 사진 위치(픽셀 좌표)가 필요해 고해상도 이미지를 지원하는 Sonnet을 쓴다(5.6, D-068)
+const SHOP_MODEL = 'claude-sonnet-5-6'
+// 관리비 고지서: 작은 글씨의 표를 정확히 읽어야 해서 Sonnet(5.6, D-068)
+const BILL_MODEL = 'claude-sonnet-5-6'
+// 일정·예약 캡처와 문자: Sonnet 5.6 medium(사용자 지시 2026-12-22, D-068. D-039에서는 Haiku 5.5 low)
+const EVENT_MODEL = 'claude-sonnet-5-6'
 
 // Edge Function 시간 제한(무료 요금제 150초)보다 먼저 스스로 멈춘다. 플랫폼이 끊으면 CORS 없는 응답이 가서 앱에는 원인 모를 오류로 보인다.
 // 마감은 요청 시작부터 잰다(SDK의 한 번 재시도까지 포함). 합계가 안 맞을 때 다시 읽기는 남은 시간이 넉넉할 때만 한다.
 const DEADLINE_MS = 140_000
 const RETRY_MIN_LEFT_MS = 60_000
+// 생각한 분량도 이 한도에 들어간다. 모자라면 답이 비거나 잘린다. SDK는 스트리밍 없이 21,333까지만 받는다
+const MAX_TOKENS = 16_000
+// Sonnet 5.6은 답이 스키마에 끝내 안 맞으면 200에 이 stop_reason으로 멈춘다(SDK 0.132.1 타입에는 아직 없음). 그 답은 버린다
+const schemaFailed = (stop: string | null) => stop === 'schema_enforcement_failed'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -155,18 +159,18 @@ async function extract(client: Anthropic, model: string, input: Exclude<Input, {
     : [{ type: 'text', text: userText }]
   const res = await client.messages.parse({
     model,
-    max_tokens: 12000,
+    max_tokens: MAX_TOKENS,
     system: SYSTEM_PROMPT,
     messages: [{ role: 'user', content }],
     // 사진(영수증·쇼핑 캡처)은 high: 합계 블록까지 읽고 할인·부가세를 맞춰 보게 한다(medium에서는 영수증 세 장에 출력 1,755토큰으로 거의 따져 보지 않았다).
-    // 다시 읽기는 한 단계 더 깊게. 붙여넣은 글은 low
+    // 붙여넣은 글은 medium. 다시 읽기는 둘 다 한 단계 더 깊게
     output_config: {
-      effort: input.kind === 'image' ? (recheck ? 'xhigh' : 'high') : (recheck ? 'medium' : 'low'),
+      effort: input.kind === 'image' ? (recheck ? 'xhigh' : 'high') : (recheck ? 'high' : 'medium'),
       format: zodOutputFormat(ResultSchema),
     },
   }, { signal })
   if (res.stop_reason === 'refusal') return { refused: true as const, usage: res.usage }
-  if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+  if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
   // 실제로 응답한 모델 (요청한 이름과 다르면 로그로 알 수 있게)
   console.log('extract_ok', model, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
   return { refused: false as const, result: res.parsed_output, entries: checkEntries(res.parsed_output, sizes, input.kind === 'image'), usage: res.usage, model: res.model }
@@ -179,15 +183,15 @@ function imageBlocks(images: Img[]): Anthropic.ContentBlockParam[] {
 async function extractEvents(client: Anthropic, input: Extract<Input, { kind: 'event' }>, signal: AbortSignal) {
   const res = await client.messages.parse({
     model: EVENT_MODEL,
-    max_tokens: 4000,
+    max_tokens: MAX_TOKENS,
     system: EVENT_PROMPT,
     messages: [{ role: 'user', content: input.text !== null
       ? [{ type: 'text', text: buildEventPasteText(input.text, input.today) }]
       : [...imageBlocks(input.images), { type: 'text', text: buildEventText(input.images.length) }] }],
-    output_config: { effort: 'low', format: zodOutputFormat(EventResultSchema) },
+    output_config: { effort: 'medium', format: zodOutputFormat(EventResultSchema) },
   }, { signal })
   if (res.stop_reason === 'refusal') return null
-  if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+  if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
   console.log('event_ok', EVENT_MODEL, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
   const events = checkEvents(res.parsed_output.events, input.today, input.images.length)
   // 장소 좌표(D-041): 키가 있을 때만 카카오 로컬로 찾는다. 못 찾으면 좌표 없이(앱은 네이버 지도 검색을 연다)
@@ -204,13 +208,13 @@ async function extractEvents(client: Anthropic, input: Extract<Input, { kind: 'e
 async function extractBill(client: Anthropic, input: Extract<Input, { kind: 'image' }>, signal: AbortSignal) {
   const res = await client.messages.parse({
     model: BILL_MODEL,
-    max_tokens: 8000,
+    max_tokens: MAX_TOKENS,
     system: BILL_PROMPT,
     messages: [{ role: 'user', content: [...imageBlocks(input.images), { type: 'text', text: buildBillText(input.today, input.images.length) }] }],
-    output_config: { effort: 'low', format: zodOutputFormat(BillSchema) },
+    output_config: { effort: 'high', format: zodOutputFormat(BillSchema) },
   }, { signal })
   if (res.stop_reason === 'refusal') return null
-  if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+  if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
   console.log('bill_ok', BILL_MODEL, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
   return { bill: checkBill(res.parsed_output), model: res.model, usage: res.usage }
 }

@@ -164,7 +164,7 @@ describe('market-sync: 실패', () => {
     expect(runs[0].error!.split(', ').sort()).toEqual(['network_error ×6', 'save_failed ×1'])
   })
 
-  it('처음 끝난 4개(동시에 부르는 수)가 모두 네트워크 오류면 남은 일을 미루고 503 source_down(D-068, 2026-12-19)', async () => {
+  it('처음 끝난 4개(동시에 부르는 수)가 모두 네트워크 오류면 남은 일을 미루고 503 source_down(D-069, 2026-12-19)', async () => {
     const a = api({ throwOn: () => true })
     const { d, urls, runs } = deps({}, a)
     const res = await handle(post(), d)
