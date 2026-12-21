@@ -280,6 +280,7 @@ describe('모델 이름 표시', () => {
   it('모델 id를 읽기 쉬운 이름으로', () => {
     expect(modelLabel('claude-haiku-5-5')).toBe('Claude Haiku 5.5')
     expect(modelLabel('claude-sonnet-5-5-20261001')).toBe('Claude Sonnet 5.5')
+    expect(modelLabel('claude-sonnet-5-6')).toBe('Claude Sonnet 5.6')
     expect(modelLabel('claude-opus-5')).toBe('Claude Opus 5')
     expect(modelLabel('something-else')).toBe('something-else')
     expect(modelLabel(undefined)).toBeNull()

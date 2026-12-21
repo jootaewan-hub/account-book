@@ -1,7 +1,7 @@
 // 사진으로 상품 찾기(product: 포장 앞면 → 이름·브랜드·용량), 캡처로 가격 넣기(price: 쇼핑몰 캡처·가격표 → 판매처·상품명·가격·수량·용량·배송비),
 // 사진으로 담기(list: 메모·냉장고·영수증 → 살 것 목록, P6).
 // P4, D-009. 로그인한 사용자만 부른다(verify_jwt true). Claude 인증은 가계부와 같은 WIF(_shared/anthropic-wif.ts). 읽은 값은 그대로 돌려주고,
-// 화면에서 사람이 확인·고친 뒤에만 쓴다. 모델은 코드에서만 정한다: 작은 글씨의 캡처·포장을 읽어야 해서 가계부 쇼핑 캡처와 같은 Sonnet 5.5.
+// 화면에서 사람이 확인·고친 뒤에만 쓴다. 모델은 코드에서만 정한다: 작은 글씨의 캡처·포장을 읽어야 해서 가계부 쇼핑 캡처와 같은 Sonnet 5.6, effort high(D-068).
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { WorkloadIdentityError } from '@anthropic-ai/sdk/lib/credentials/types'
@@ -11,7 +11,11 @@ import {
   buildUserText, checkList, checkPrice, checkProduct, LIST_PROMPT, ListSchema, parsePhotoInput, PRICE_PROMPT, PriceSchema, PRODUCT_PROMPT, productQuery, ProductSchema,
 } from './photo.ts'
 
-const MODEL = 'claude-sonnet-5-5'
+const MODEL = 'claude-sonnet-5-6'
+// 생각한 분량도 이 한도에 들어간다. shortcut: 함수 시간 제한(150초)을 따로 재지 않고 한도로 막는다(초당 100토큰쯤이면 120초), 시간 초과가 보이면 extract-entries처럼 마감을 둔다
+const MAX_TOKENS = 12_000
+// Sonnet 5.6은 답이 스키마에 끝내 안 맞으면 200에 이 stop_reason으로 멈춘다(SDK 0.132.1 타입에는 아직 없음). 그 답은 버린다
+const schemaFailed = (stop: string | null) => stop === 'schema_enforcement_failed'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -65,13 +69,13 @@ Deno.serve(async (req) => {
     if (input.job === 'product') {
       const res = await client.messages.parse({
         model: MODEL,
-        max_tokens: 2000,
+        max_tokens: MAX_TOKENS,
         system: PRODUCT_PROMPT,
         messages: [{ role: 'user', content }],
-        output_config: { effort: 'low', format: zodOutputFormat(ProductSchema) },
+        output_config: { effort: 'high', format: zodOutputFormat(ProductSchema) },
       })
       if (res.stop_reason === 'refusal') return fail('refused', '이 사진은 읽을 수 없어요. 이름을 직접 적어 주세요.', 422)
-      if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+      if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
       console.log('photo_product_ok', MODEL, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
       const product = checkProduct(res.parsed_output)
       return json({ job: 'product', product, query: productQuery(product), model: res.model })
@@ -79,26 +83,26 @@ Deno.serve(async (req) => {
     if (input.job === 'list') {
       const res = await client.messages.parse({
         model: MODEL,
-        max_tokens: 4000,
+        max_tokens: MAX_TOKENS,
         system: LIST_PROMPT,
         messages: [{ role: 'user', content }],
-        output_config: { effort: 'low', format: zodOutputFormat(ListSchema) },
+        output_config: { effort: 'high', format: zodOutputFormat(ListSchema) },
       })
       if (res.stop_reason === 'refusal') return fail('refused', '이 사진은 읽을 수 없어요. 직접 적어 주세요.', 422)
-      if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+      if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
       console.log('photo_list_ok', MODEL, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
       const list = checkList(res.parsed_output)
       return json({ job: 'list', items: list.items, note: list.note, model: res.model })
     }
     const res = await client.messages.parse({
       model: MODEL,
-      max_tokens: 2000,
+      max_tokens: MAX_TOKENS,
       system: PRICE_PROMPT,
       messages: [{ role: 'user', content }],
-      output_config: { effort: 'low', format: zodOutputFormat(PriceSchema) },
+      output_config: { effort: 'high', format: zodOutputFormat(PriceSchema) },
     })
     if (res.stop_reason === 'refusal') return fail('refused', '이 캡처는 읽을 수 없어요. 값을 직접 적어 주세요.', 422)
-    if (!res.parsed_output) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
+    if (!res.parsed_output || schemaFailed(res.stop_reason)) throw new Error(`no_parsed_output (stop_reason=${res.stop_reason})`)
     console.log('photo_price_ok', MODEL, '->', res.model, res.usage.input_tokens, res.usage.output_tokens)
     return json({ job: 'price', price: checkPrice(res.parsed_output), model: res.model })
   } catch (e) {
