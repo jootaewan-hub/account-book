@@ -413,10 +413,10 @@ npm run screens
     - 확인: 시험·typecheck·lint, `deno check`(index.ts) 통과. 실제 영수증은 함수 배포 뒤 JAJU 분당정자점(12-17) 내역의 "영수증 다시 읽기"로 확인한다(확인 필요). 저장된 JAJU 3건은 고치지 않았다(사용자에게 물음).
     - 배포(2026-12-18 11:17 KST, 사용자 "배포"): main 푸시(d676a6f, Pages 실행 50185476647 성공). 함수 `extract-entries` 버전 27 = d676a6f stub(GitHub raw import, `deno.json` import map, verify_jwt true). 인증 없는 POST 401, OPTIONS 200 `ok` 확인.
     - 되돌리기: main을 v2.42.2 커밋으로, 함수는 f431735 stub으로 다시 배포.
-62. 사진 읽기는 Sonnet 5.6 high, 나머지는 Sonnet 5.6 medium으로(v2.44.0, D-068, 사용자 2026-12-22 "sonnet 5.6 high 로 업그레이드", "다른것들은 sonnet 5.6 medium 으로 올려줘 그리고 커밋 푸시 배포"): 브랜치 `feat/sonnet-5-6-photos`. 함수 `extract-entries`·`grocery-photo`·`shop-find`를 이 커밋 stub으로 다시 배포해야 적용된다(배포하면 여기에 버전과 해시를 적는다).
+62. 사진 읽기는 Sonnet 5.6 high, 나머지는 Sonnet 5.6 medium으로(v2.44.0, D-068, 사용자 2026-12-22 "sonnet 5.6 high 로 업그레이드", "다른것들은 sonnet 5.6 medium 으로 올려줘 그리고 커밋 푸시 배포"): 브랜치 `feat/sonnet-5-6-photos`. 함수는 628e5da stub으로 배포함(2026-12-22): `extract-entries` 버전 28, `grocery-photo` 버전 5, `shop-find` 버전 5, 모두 `verify_jwt: true`, 로그인 없는 POST 401 확인.
     - 바꾼 것: `extract-entries`의 영수증·쇼핑 캡처·고지서와 `grocery-photo`의 세 일을 `claude-sonnet-5-6`으로. 고지서와 `grocery-photo`는 effort low → high. `max_tokens`는 16,000 / 12,000(생각한 분량이 한도에 들어간다). `schema_enforcement_failed`로 멈춘 답은 버리고 502로 다시 시도하라고 알린다. 문자 붙여넣기(5.5 low), 일정 캡처·문자(Haiku 5.5 low), `shop-find`(5.5 low)는 `claude-sonnet-5-6` medium으로, `shop-find` `max_tokens` 8,000.
     - 확인: 시험 2225 통과, typecheck·lint, 세 함수 `deno check` 통과. SDK 0.132.1이 보내는 스키마에 JSON Schema 밖의 낱말(`nullable` 등)이 없음을 뽑아 확인했다. 실제 사진은 아직 읽어 보지 않았다(확인 필요): 함수 로그의 `extract_ok`·`event_ok`·`bill_ok`·`photo_*_ok`·`shop_find_search` 줄에 `-> claude-sonnet-5-6`이 나오는지, 걸리는 시간이 마감(140초) 안인지. 견줄 값: 2026-12-21 고지서 한 건이 5.5 low로 12.9초, 출력 1,258토큰.
-    - `grocery-photo`는 지금 버전 4(파일 직접 배포)라 이번에 처음 stub으로 바뀌고, 저장소에만 있던 `text.ts` 나누기도 함께 올라간다.
+    - `grocery-photo`는 버전 4까지 파일 직접 배포였고 이번에 처음 stub으로 바뀌었다. 저장소에만 있던 `text.ts` 나누기도 함께 올라갔다.
     - 되돌리기: main을 5e25671로, `extract-entries`는 d676a6f, `grocery-photo`는 5e25671, `shop-find`는 b519232 stub으로 다시 배포.
 
 ### 사용자 할 일
