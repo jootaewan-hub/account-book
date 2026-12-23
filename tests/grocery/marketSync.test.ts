@@ -194,3 +194,41 @@ describe('market-sync: 실패', () => {
     expect(runs[0]).toMatchObject({ ok: false, rows: 1, error: `network_error ×${PER_WINDOW * 2 - 1}` })
   })
 })
+
+describe('market-sync: 이어 받기(D-069 보충)', () => {
+  it('최근 일을 모두 앞에, 1년 전 일을 뒤에 둔다(시간이 모자라면 1년 전부터 미뤄진다)', async () => {
+    const { d, urls } = deps({ concurrency: 1 })
+    await handle(post(), d)
+    const kinds = urls.map((u) => (u.searchParams.get('cond[exmn_ymd::GTE]') === kstDate(NOW, 379).replaceAll('-', '') ? 'year' : 'recent'))
+    expect(kinds.indexOf('year')).toBe(PER_WINDOW)
+    expect(kinds.slice(PER_WINDOW).every((k) => k === 'year')).toBe(true)
+  })
+
+  it('6시간 안에 받아 둔 품목·시군구의 최근 일은 다시 부르지 않고, 남은 일만 해서 200', async () => {
+    const all = new Set(MARKET_ITEMS.map((m) => m.item))
+    let args: [string, string] | null = null
+    const fresh = new Set<string>()
+    for (const m of MARKET_ITEMS) {
+      if (m.ctgry === '500') fresh.add(`${m.item}|*`)
+      else fresh.add(`${m.item}|1101`)
+    }
+    const { d, urls, runs } = deps({
+      covered: async () => all,
+      fetchedSince: async (since, from) => { args = [since, from]; return fresh },
+    })
+    const res = await handle(post(), d)
+    expect(res.status).toBe(200)
+    expect(args).toEqual([new Date(NOW.getTime() - 6 * 3600_000).toISOString(), kstDate(NOW, 45)])
+    expect(urls).toHaveLength(REGIONAL * 2) // 지역 품목의 3111·3112만
+    expect(urls.every((u) => u.searchParams.get('cond[sgg_cd::EQ]') !== '1101')).toBe(true)
+    expect(runs[0]).toMatchObject({ ok: true, total: PER_WINDOW, error: null })
+  })
+
+  it('이어 받기 자료가 없으면 예전처럼 모두 부른다', async () => {
+    const all = new Set(MARKET_ITEMS.map((m) => m.item))
+    const { d, urls } = deps({ covered: async () => all, fetchedSince: async () => new Set() })
+    await handle(post(), d)
+    expect(urls).toHaveLength(PER_WINDOW)
+  })
+})
+

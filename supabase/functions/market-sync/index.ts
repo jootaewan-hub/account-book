@@ -50,6 +50,23 @@ Deno.serve((req) =>
         throw new Error('save_failed')
       }
     },
+    fetchedSince: async (since, fromYmd) => {
+      // 이어 받기(D-069 보충): 앞선 실행이 저장한 최근 값의 품목·시군구. PostgREST는 한 번에 1000행까지라 나눠 읽는다
+      const out = new Set<string>()
+      for (let from = 0; from < 20_000; from += 1000) {
+        const { data, error } = await g().from('price_points').select('item_cd, sgg_cd')
+          .gte('fetched_at', since).gte('exmn_ymd', fromYmd)
+          .order('item_cd').order('vrty_cd').order('grd_cd').order('sgg_cd').order('mrkt_cd').order('exmn_ymd')
+          .range(from, from + 999)
+        if (error) throw new Error(`price_points 읽기 실패: ${error.message}`)
+        for (const r of (data ?? []) as { item_cd: string; sgg_cd: string }[]) {
+          out.add(`${r.item_cd}|${r.sgg_cd}`)
+          out.add(`${r.item_cd}|*`)
+        }
+        if ((data ?? []).length < 1000) break
+      }
+      return out
+    },
     log: (e) => console.log('market-sync', JSON.stringify(e)),
     recordRun: async (run) => {
       const { error } = await g().from('sync_runs').insert(run)
