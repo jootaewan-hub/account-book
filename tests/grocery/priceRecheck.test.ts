@@ -20,6 +20,7 @@ function deps(over: Partial<RecheckDeps> = {}) {
     shops: [] as [string, ShopProduct][], shopFailed: [] as [string, string][], runs: [] as Run[],
   }
   const d: RecheckDeps = {
+    danawa: true,
     now: () => NOW,
     recentOk: async () => false,
     acquire: async () => true,
@@ -68,7 +69,34 @@ describe('price-recheck: 스스로 막기', () => {
   })
 })
 
-describe('price-recheck: 다시 확인', () => {
+describe('price-recheck: 다나와 자동 확인 끄기(D-069)', () => {
+  it('danawa를 주지 않으면 다나와를 부르지 않고 몰 주소만 읽는다', async () => {
+    const { d, log } = deps({
+      danawa: undefined,
+      products: async () => [P(1), P(2)],
+      shopLinks: async (id) => (id === P(1).id ? [KURLY] : []),
+    })
+    const res = await handle(post(), d)
+    expect(res.status).toBe(200)
+    expect(log.urls).toEqual([KURLY.url])
+    expect(log.sleeps).toEqual([])
+    expect(log.saved).toEqual([])
+    expect(log.failed).toEqual([])
+    expect(log.runs).toEqual([{ source: 'recheck', ok: true, rows: 1, total: 2, error: null }])
+  })
+
+  it('다나와가 403을 주던 상황에서도 꺼 두면 실패로 끝나지 않는다', async () => {
+    const { d, log } = deps({
+      danawa: false,
+      fetchHtml: async () => ({ status: 403, text: '' }),
+    })
+    expect((await handle(post(), d)).status).toBe(200)
+    expect(log.urls).toEqual([])
+    expect(log.runs[0]).toMatchObject({ ok: true, rows: 0, total: 3, error: null })
+  })
+})
+
+describe('price-recheck: 다시 확인(다나와를 켰을 때)', () => {
   it('안 산 품목이 고른 상품마다 다나와를 10초 간격으로 읽어 저장하고 기록한다', async () => {
     const { d, log } = deps()
     const res = await handle(post(), d)

@@ -124,11 +124,11 @@ describe('market-sync: 받는 범위', () => {
 })
 
 describe('market-sync: 실패', () => {
-  it('인증키 오류는 키를 가린 문구로 기록하고 207', async () => {
+  it('인증키 오류는 키를 가린 문구로 기록하고, 하나도 못 받았으니 바로 멈춰 503', async () => {
     const a = api({ error: () => ({ OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg: `KEY ${KEY} IS_NOT_REGISTERED`, returnReasonCode: '30' } } }) })
     const { d, runs } = deps({}, a)
     const res = await handle(post(), d)
-    expect(res.status).toBe(207)
+    expect(res.status).toBe(503)
     expect(runs[0].ok).toBe(false)
     expect(runs[0].error).toContain('30 KEY *** IS_NOT_REGISTERED')
     expect(runs[0].error).not.toContain(KEY)
@@ -163,4 +163,72 @@ describe('market-sync: 실패', () => {
     await handle(post(), d)
     expect(runs[0].error!.split(', ').sort()).toEqual(['network_error ×6', 'save_failed ×1'])
   })
+
+  it('처음 끝난 4개(동시에 부르는 수)가 모두 네트워크 오류면 남은 일을 미루고 503 source_down(D-069, 2026-12-19)', async () => {
+    const a = api({ throwOn: () => true })
+    const { d, urls, runs } = deps({}, a)
+    const res = await handle(post(), d)
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ status: 'source_down' })
+    // 넷째 실패 전에 먼저 실패한 셋이 다음 일을 하나씩 시작했을 수 있다: 많아야 4 + 3 = 7번만 부른다
+    expect(urls.length).toBeGreaterThanOrEqual(4)
+    expect(urls.length).toBeLessThanOrEqual(7)
+    expect(runs).toEqual([{ source: 'kamis', ok: false, rows: 0, total: PER_WINDOW * 2, error: `network_error ×${urls.length}, 미룸 ${PER_WINDOW * 2 - urls.length}건` }])
+  })
+
+  it('출처가 오류 코드만 돌려줘도(12-02 "04 HTTP_ERROR") 곧 멈춘다', async () => {
+    const a = api({ error: () => ({ response: { header: { resultCode: '04', resultMsg: 'HTTP_ERROR' } } }) })
+    const { d, urls, runs } = deps({}, a)
+    expect((await handle(post(), d)).status).toBe(503)
+    expect(urls.length).toBeLessThanOrEqual(7)
+    expect(runs[0].error).toBe(`04 HTTP_ERROR ×${urls.length}, 미룸 ${PER_WINDOW * 2 - urls.length}건`)
+  })
+
+  it('하나라도 받았으면 실패가 이어져도 멈추지 않고 207', async () => {
+    let n = 0
+    const a = api({ throwOn: () => ++n > 1 })
+    const { d, urls, runs } = deps({ concurrency: 1 }, a)
+    const res = await handle(post(), d)
+    expect(res.status).toBe(207)
+    expect(urls).toHaveLength(PER_WINDOW * 2)
+    expect(runs[0]).toMatchObject({ ok: false, rows: 1, error: `network_error ×${PER_WINDOW * 2 - 1}` })
+  })
 })
+
+describe('market-sync: 이어 받기(D-069 보충)', () => {
+  it('최근 일을 모두 앞에, 1년 전 일을 뒤에 둔다(시간이 모자라면 1년 전부터 미뤄진다)', async () => {
+    const { d, urls } = deps({ concurrency: 1 })
+    await handle(post(), d)
+    const kinds = urls.map((u) => (u.searchParams.get('cond[exmn_ymd::GTE]') === kstDate(NOW, 379).replaceAll('-', '') ? 'year' : 'recent'))
+    expect(kinds.indexOf('year')).toBe(PER_WINDOW)
+    expect(kinds.slice(PER_WINDOW).every((k) => k === 'year')).toBe(true)
+  })
+
+  it('6시간 안에 받아 둔 품목·시군구의 최근 일은 다시 부르지 않고, 남은 일만 해서 200', async () => {
+    const all = new Set(MARKET_ITEMS.map((m) => m.item))
+    let args: [string, string] | null = null
+    const fresh = new Set<string>()
+    for (const m of MARKET_ITEMS) {
+      if (m.ctgry === '500') fresh.add(`${m.item}|*`)
+      else fresh.add(`${m.item}|1101`)
+    }
+    const { d, urls, runs } = deps({
+      covered: async () => all,
+      fetchedSince: async (since, from) => { args = [since, from]; return fresh },
+    })
+    const res = await handle(post(), d)
+    expect(res.status).toBe(200)
+    expect(args).toEqual([new Date(NOW.getTime() - 6 * 3600_000).toISOString(), kstDate(NOW, 45)])
+    expect(urls).toHaveLength(REGIONAL * 2) // 지역 품목의 3111·3112만
+    expect(urls.every((u) => u.searchParams.get('cond[sgg_cd::EQ]') !== '1101')).toBe(true)
+    expect(runs[0]).toMatchObject({ ok: true, total: PER_WINDOW, error: null })
+  })
+
+  it('이어 받기 자료가 없으면 예전처럼 모두 부른다', async () => {
+    const all = new Set(MARKET_ITEMS.map((m) => m.item))
+    const { d, urls } = deps({ covered: async () => all, fetchedSince: async () => new Set() })
+    await handle(post(), d)
+    expect(urls).toHaveLength(PER_WINDOW)
+  })
+})
+
